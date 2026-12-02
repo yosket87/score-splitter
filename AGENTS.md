@@ -81,7 +81,7 @@ tests/
 
 ### Cloudflare構成の注意
 - 通常運用はroot `wrangler.jsonc` のNext.js/OpenNext Workerが、`DB` bindingでD1へ直接アクセスする一本構成。本番Workerは `score-splitter`、開発Workerはnamed environmentの `score-splitter-dev`
-- `cloudflare/worker/src/` のD1ドメイン関数はroot Workerと共有する現行資産。`cloudflare/worker/src/index.ts` と `cloudflare/worker/wrangler.jsonc` のHTTP入口・Worker設定だけは、安定稼働確認まで旧APIの切り戻し用に保持する
+- `cloudflare/worker/src/` のD1ドメイン関数はroot Workerと共有する現行資産。旧HTTP API Worker `score-splitter-api` は2026-12-02に削除済み。`cloudflare/worker/src/index.ts` はD1ドメイン関数をHTTP契約で検証するテスト用に残し、`cloudflare/worker/wrangler.jsonc` は本番D1バックアップ用のD1操作専用設定としてデプロイしない
 - `process.env.*` はリクエストコンテキスト内（Server Actions/RSCの関数内）でのみ読み出す。モジュールトップレベルで読むとWorker実行時に `undefined` になる
 - 詳細: [docs/deployment.md](docs/deployment.md)
 

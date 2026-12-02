@@ -1,12 +1,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "score-splitter-api",
-  "main": "src/index.ts",
+  // 本番D1のバックアップ（scripts/backup-production-d1.mjs）が使うD1操作専用の設定。
+  // 旧HTTP API Worker（score-splitter-api / api.yamawake.app）は2026-12-02に削除済み。
+  // main・routes を持たないため、この設定ではWorkerをデプロイできない。デプロイ設定を戻さないこと。
+  "name": "score-splitter-d1-ops",
   "compatibility_date": "2026-06-28",
-  "workers_dev": true,
-  "preview_urls": true,
-  // カスタムドメイン。ゾーン（yamawake.app）が同一アカウントにあるためdeploy時にDNSレコードが自動作成される
-  "routes": [{ "pattern": "api.yamawake.app", "custom_domain": true }],
   "d1_databases": [
     {
       "binding": "DB",

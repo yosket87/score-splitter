@@ -180,12 +180,12 @@ initOpenNextCloudflareForDev()
 |---------|---------|------|
 | `wrangler.jsonc`（root） | `score-splitter` | 本番のNext.js/OpenNext Worker + 本番D1 binding `DB` |
 | `wrangler.jsonc`（`env.dev`） | `score-splitter-dev` | 開発・PR PreviewのNext.js/OpenNext Worker + 開発D1 binding `DB` |
-| `cloudflare/worker/wrangler.jsonc` | `score-splitter-api` | `src/index.ts` の旧HTTP入口用設定。D1ドメイン関数はroot Workerと共有し、HTTP入口は切り戻し用 |
+| `cloudflare/worker/wrangler.jsonc` | （デプロイしない） | 本番D1バックアップ用のD1操作専用設定。`main`・`routes` を持たない。旧HTTP API Worker `score-splitter-api` は2026-12-02に削除済み |
 
 ### root `wrangler.jsonc`（本番Worker）の要点
 
 - `main: .open-next/worker.js` — `opennextjs-cloudflare build` の生成物
-- `compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"]` — Node.js API互換。旧APIを切り戻す場合を除き、公開HTTP APIへのfetchは行わない
+- `compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"]` — Node.js API互換。`global_fetch_strictly_public` は旧Worker API用に導入したもので、外す場合は自ゾーン宛てfetchの経路が変わるため別途検証する
 - `keep_names: false` — next-themes等がスクリプトを文字列化する際にesbuildの `__name` ヘルパーが混入する既知問題への対処
 - `vars` には非シークレットのみ記載。**シークレットを `vars` に書くとdeployのたびにダッシュボード設定を上書きするため厳禁**
 - `d1_databases` は本番 `score-splitter` と `env.dev` の `score-splitter-db-dev` を明示的に分離する。named environmentではbindingを継承しないため、両方に `DB` を定義する
@@ -216,15 +216,9 @@ OpenNextはリクエスト処理開始時にWorkerの `env` を `process.env` �
 | WEBAUTHN_RP_ID / WEBAUTHN_RP_ORIGIN / WEBAUTHN_RP_NAME | `wrangler.jsonc` の `vars` | WebAuthn（パスキー）のRP設定 |
 | APP_PASSWORD_HASH_BASE64 | `wrangler secret put` | アプリパスワードのbcryptハッシュ（Base64エンコード） |
 
-### 旧API切り戻し用の変数
+### 旧API用の変数（廃止）
 
-以下は移行期間中のrollback-only設定であり、通常のD1直接アクセスでは読み出さない。
-
-| 変数 | 設定先 | 用途 |
-|-----|-------|------|
-| CLOUDFLARE_WORKER_API_URL | root `wrangler.jsonc` の `vars` | 旧HTTP API `api.yamawake.app` の接続先 |
-| CLOUDFLARE_WORKER_API_TOKEN | `score-splitter` のsecret | root Workerから旧HTTP APIへ切り戻す場合のBearerトークン |
-| WORKER_API_TOKEN | `score-splitter-api` のsecret | 旧HTTP APIのBearer検証 |
+旧HTTP APIは2026-12-02に削除した。`CLOUDFLARE_WORKER_API_URL` はroot `wrangler.jsonc` から外し、API側secret `WORKER_API_TOKEN` もWorkerごと削除した。`CLOUDFLARE_WORKER_API_URL` / `CLOUDFLARE_WORKER_API_TOKEN` は `USE_MOCKS=true` のモック（MSW）でだけ使う。
 
 開発WorkerのパスワードシークレットはGitに保存せず、次で設定する。
 

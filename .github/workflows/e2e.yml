@@ -11,7 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-    runs-on: ubuntu-latest
+    # Playwright 1.58 は ubuntu26.04 のブラウザ配布に未対応のため、ランナーを固定する
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

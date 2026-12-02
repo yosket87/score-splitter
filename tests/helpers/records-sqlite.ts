@@ -5,7 +5,7 @@ import type { D1DatabaseLike, D1PreparedStatementLike } from '../../cloudflare/w
 export function createRecordsSqlite() {
   const { sqlite } = createAuthSqlite()
   for (const table of ['incomes', 'expenses', 'carryovers']) {
-    sqlite.exec(`CREATE TABLE ${table} (id TEXT PRIMARY KEY, household_id TEXT NOT NULL, month TEXT, label TEXT, amount INTEGER, person TEXT, created_at TEXT, updated_at TEXT, is_carryover INTEGER DEFAULT 0, is_cleared INTEGER DEFAULT 0, ai_category TEXT, ai_category_source TEXT, ai_categorized_at TEXT)`)
+    sqlite.exec(`CREATE TABLE ${table} (id TEXT PRIMARY KEY, household_id TEXT NOT NULL, month TEXT, label TEXT, amount INTEGER, person TEXT, created_at TEXT, updated_at TEXT, is_carryover INTEGER DEFAULT 0, is_cleared INTEGER DEFAULT 0)`)
   }
   const statement = (query: string, params: SQLInputValue[]): D1PreparedStatementLike => ({
     bind: (...values) => statement(query, values as SQLInputValue[]),

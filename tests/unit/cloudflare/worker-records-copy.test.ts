@@ -30,45 +30,6 @@ describe('Cloudflare Worker 記録・月コピーAPI', () => {
     })
   })
 
-  it('本番の通常Expense APIはAI内部3列を露出せず公開keyだけ返す', async () => {
-    const db = new FakeD1Database({
-      expenses: [{
-        id: 'expense-with-ai-category',
-        month: '202601',
-        label: '家賃',
-        amount: -120000,
-        person: 'wife',
-        is_carryover: 0,
-        ai_category: 'housing',
-        ai_category_source: 'ai',
-        ai_categorized_at: '2026-01-05T00:00:00.000Z',
-        created_at: '2026-01-02T00:00:00.000Z',
-        updated_at: '2026-01-05T00:00:00.000Z',
-      }],
-    })
-    const response = await handleRequest(
-      createRequest('/expenses?month=202601', {
-        headers: { authorization: 'Bearer secret-token', 'x-household-session':'a'.repeat(64) },
-      }),
-      createEnv(db)
-    )
-
-    expect(response.status).toBe(200)
-    const payload = (await response.json()) as { data: Array<Record<string, unknown>> }
-    expect(Object.keys(payload.data[0]).sort()).toEqual([
-      'amount',
-      'createdAt',
-      'id',
-      'isCarryover',
-      'label',
-      'month',
-      'person',
-    ])
-    expect(JSON.stringify(payload)).not.toMatch(
-      /ai_category|aiCategory|ai_category_source|aiCategorySource|ai_categorized_at|aiCategorizedAt/
-    )
-  })
-
   it('通常レコードAPIでも実在しない月をDB操作前に400で拒否する', async () => {
     const db = new FakeD1Database()
     const response = await handleRequest(
@@ -225,7 +186,7 @@ describe('Cloudflare Worker 記録・月コピーAPI', () => {
       expect.stringContaining('DELETE FROM incomes WHERE household_id=? AND month=?'),
       expect.stringContaining('INSERT INTO incomes'),
     ])
-    expect(db.currentSourceRevision).toBeGreaterThan(0)
+    expect(db.currentRecordWriteCount).toBeGreaterThan(0)
   })
 
   it('月コピー時に同一キーの繰越を1件へ重複排除する', async () => {

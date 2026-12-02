@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { BACKUP_MIGRATIONS, createExpectedBackupSchema, readBackupSchema, verifyMatchingSchemaObjects } from '../../../scripts/backup-schema.mjs'
+import { BACKUP_MIGRATIONS, createExpectedBackupSchema, expectedTablesForStage, readBackupSchema, verifyMatchingSchemaObjects } from '../../../scripts/backup-schema.mjs'
 import { restoreAndInspectBackup } from '../../../scripts/backup-sqlite.mjs'
 import { createSqliteFixture } from '../../helpers/backup-sqlite-fixtures'
 
@@ -208,7 +208,7 @@ describe('実SQLiteによるバックアップschema検証', () => {
     }
   })
   it('未実装0009を適用済みとして受け入れない', () => {
-    const tables = [...BACKUP_MIGRATIONS.flatMap((migration) => migration.tables), 'd1_migrations']
+    const tables = [...expectedTablesForStage(BACKUP_MIGRATIONS.length), 'd1_migrations']
     const migrations = BACKUP_MIGRATIONS.map((migration) => migration.name)
     expect(() => readBackupSchema(
       (sql: string) => (sql.includes('sqlite_schema') ? tables : migrations).map((name) => ({ name })),

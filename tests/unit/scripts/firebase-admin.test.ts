@@ -4,7 +4,7 @@ import { completeFirebaseLogin } from '../../../cloudflare/worker/src/firebase-l
 import * as domain from '../../../cloudflare/worker/src/firebase-migrations'
 import { approveFromVerifiedRequest, createWranglerDatabase, inspectRequest, parseArguments } from '../../../scripts/firebase-auth-admin.mjs'
 import { verifyFirebaseIdentityState } from '../../../scripts/backup-identity.mjs'
-import { BACKUP_MIGRATIONS, resolveBackupSchema } from '../../../scripts/backup-schema.mjs'
+import { BACKUP_MIGRATIONS, expectedTablesForStage, resolveBackupSchema } from '../../../scripts/backup-schema.mjs'
 import { readFile } from 'node:fs/promises'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -40,8 +40,9 @@ describe('Firebase運用',()=>{
   } finally {context.sqlite.close();rmSync(directory,{recursive:true,force:true})}
  })
  it('0015は23表を必須にして復元時のFirebase整合性異常を拒否する',()=>{
-  const names=BACKUP_MIGRATIONS.map((row:{name:string})=>row.name)
-  const tables=BACKUP_MIGRATIONS.flatMap((row)=>row.tables)
+  const names=BACKUP_MIGRATIONS.map((row:{name:string})=>row.name).slice(0,15)
+  const tables=expectedTablesForStage(15)
+  expect(tables).toHaveLength(23)
   expect(resolveBackupSchema(tables,names).stage).toBe('0015')
   expect(()=>resolveBackupSchema(tables.filter((name:string)=>name!=='firebase_identities'),names)).toThrow()
   expect(()=>verifyFirebaseIdentityState(()=>[{invalid_floors:1,invalid_sessions:0}])).toThrow()

@@ -225,63 +225,24 @@ describe('Cloudflare Worker レコード操作', () => {
     ).rejects.toEqual(expect.objectContaining<Partial<HttpError>>({ status: 404 }))
   })
 
-  it('支出ラベルが変わった場合はAI分類を無効化する', async () => {
+  it('支出更新は公開列だけを世帯とIDで更新し、AI分類列を参照しない', async () => {
     const db = new SpyDatabase()
     db.firstResult = { ...baseRow, amount: -1000, is_carryover: 0 }
 
     await updateRecord(db, runtime, household, 'expense', 'record-id', {
       label: '変更後の項目',
-      amount: -1000,
-      person: 'husband',
-      isCarryover: false,
-    })
-
-    const update = db.executions.find(({ query }) => query.startsWith('UPDATE expenses'))
-    expect(update?.query.match(/ELSE NULL END/g)).toHaveLength(3)
-    expect(update?.params.slice(0, 3)).toEqual([
-      '変更後の項目',
-      '変更後の項目',
-      '変更後の項目',
-    ])
-  })
-
-  it('支出更新は単一UPDATE内で更新直前のラベルと比較する', async () => {
-    const db = new SpyDatabase()
-    db.firstResult = { ...baseRow, amount: -1000, is_carryover: 0 }
-
-    await updateRecord(db, runtime, household, 'expense', 'record-id', {
-      label: '変更後の項目',
-      amount: -1000,
-      person: 'husband',
-      isCarryover: false,
-    })
-
-    expect(db.executions[0].method).toBe('run')
-    expect(db.executions[0].query).toContain(
-      'ai_category = CASE WHEN label = ? THEN ai_category ELSE NULL END'
-    )
-    expect(db.executions[0].query).toContain(
-      'ai_category_source = CASE WHEN label = ? THEN ai_category_source ELSE NULL END'
-    )
-    expect(db.executions[0].query).toContain(
-      'ai_categorized_at = CASE WHEN label = ? THEN ai_categorized_at ELSE NULL END'
-    )
-  })
-
-  it('支出ラベルが同じ場合はAI分類を保持する', async () => {
-    const db = new SpyDatabase()
-    db.firstResult = { ...baseRow, amount: -1000, is_carryover: 0 }
-
-    await updateRecord(db, runtime, household, 'expense', 'record-id', {
-      label: baseRow.label,
       amount: -2000,
       person: 'wife',
       isCarryover: true,
     })
 
     const update = db.executions.find(({ query }) => query.startsWith('UPDATE expenses'))
-    expect(update?.query).toContain('CASE WHEN label = ? THEN ai_category ELSE NULL END')
-    expect(update?.params.slice(0, 3)).toEqual([baseRow.label, baseRow.label, baseRow.label])
+    expect(update?.query).toBe(
+      'UPDATE expenses SET label = ?, amount = ?, person = ?, is_carryover = ?, updated_at = ? WHERE id = ? AND household_id = ?'
+    )
+    expect(update?.query).not.toContain('ai_categor')
+    expect(update?.params.slice(0, 4)).toEqual(['変更後の項目', -2000, 'wife', 1])
+    expect(update?.params.slice(-2)).toEqual(['record-id', household.householdId])
   })
 
   it.each([

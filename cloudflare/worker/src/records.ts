@@ -198,14 +198,9 @@ export async function updateRecord(
     const isCarryover = parseBoolean(input.isCarryover ?? false, 'isCarryover')
     await db
       .prepare(
-        `UPDATE expenses SET
-ai_category = CASE WHEN label = ? THEN ai_category ELSE NULL END,
-ai_category_source = CASE WHEN label = ? THEN ai_category_source ELSE NULL END,
-ai_categorized_at = CASE WHEN label = ? THEN ai_categorized_at ELSE NULL END,
-label = ?, amount = ?, person = ?, is_carryover = ?, updated_at = ?
-WHERE id = ? AND household_id = ?`
+        'UPDATE expenses SET label = ?, amount = ?, person = ?, is_carryover = ?, updated_at = ? WHERE id = ? AND household_id = ?'
       )
-      .bind(label, label, label, label, amount, person, isCarryover ? 1 : 0, now, id, context.householdId)
+      .bind(label, amount, person, isCarryover ? 1 : 0, now, id, context.householdId)
       .run()
     const row = await getRecordRow(db, context, 'expenses', id)
     return mapExpense(row)

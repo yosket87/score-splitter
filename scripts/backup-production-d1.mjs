@@ -38,7 +38,7 @@ export { BACKUP_TABLES, normalizeLocalCounts, normalizeRemoteCounts, verifyMatch
 export const EXPECTED_DATABASE_NAME = 'score-splitter'
 export const EXPECTED_DATABASE_ID = '7f8d3531-a833-4474-84d5-cee3ac98ee96'
 export const EXPECTED_DATABASE_VERSION = 'production'
-export const EXPECTED_WRANGLER_VERSION = '4.107.0'
+export const EXPECTED_WRANGLER_VERSION = '4.151.3'
 export const CONFIG_PATH = 'cloudflare/worker/wrangler.jsonc'
 export const BACKUP_ROOT = path.join(homedir(), 'Documents', 'Backups', 'score-splitter', 'd1')
 

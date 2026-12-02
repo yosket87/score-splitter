@@ -87,6 +87,8 @@ npx wrangler secret put APP_PASSWORD_HASH_BASE64 --env dev
 2. 開発D1へ `npm run migrate:dev` で0016を適用し、pending 0件と上記smoke checklistを確認する。
 3. 本番は「本番バックアップとPRゲート」に従ってバックアップ・実体検証のPASSを得てから0016を適用し、pending 0件と通常の支出更新を確認する。削除したAI診断結果と分類はバックアップにだけ残る。
 
+0016の適用後は、切り戻し先を0016を含む版以降のVersionに限る。それより前のroot Version（`npx wrangler rollback`）や、PR2以降のコードで再デプロイしていない旧API Worker `score-splitter-api` は、支出の更新でAI分類列を参照して失敗するため使わない。それより前の版へ戻す必要がある場合は、適用前に取得したバックアップからD1をrestoreしてから戻す。
+
 ### AI家計診断の廃止後の後片付け
 
 AI家計診断（OpenAI連携）は廃止した。アプリ公開後、権限を持つ運用担当者が次を行う。
@@ -208,7 +210,7 @@ npx wrangler secret put CLOUDFLARE_WORKER_API_TOKEN
 npx wrangler deploy --config cloudflare/worker/wrangler.jsonc
 ```
 
-旧API経路を使う旧root Versionへ戻した後だけ、rootのrollback-only変数 `CLOUDFLARE_WORKER_API_URL=https://api.yamawake.app` とBearer secretが有効になる。復旧後はroot Workerを最新Versionへ戻し、旧APIの再デプロイ・secret変更が必要だった場合は履歴へ記録する。D1 restoreは別操作であり、自動で行わない。
+0016適用後の制約（「0016（AI家計診断の表・列の削除）の適用順」）に従い、0016を含む版より前へは戻さない。旧API経路を使う旧root Versionへ戻した後だけ、rootのrollback-only変数 `CLOUDFLARE_WORKER_API_URL=https://api.yamawake.app` とBearer secretが有効になる。復旧後はroot Workerを最新Versionへ戻し、旧APIの再デプロイ・secret変更が必要だった場合は履歴へ記録する。D1 restoreは別操作であり、自動で行わない。
 
 ## ドメイン変更時のパスキー再登録
 

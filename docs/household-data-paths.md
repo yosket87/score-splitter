@@ -2,6 +2,8 @@
 
 棚卸し基準: main `c9be1ce`。以下のSQL参照位置は基準コミットの行番号であり、実装後の位置とは異なる。完了範囲は次の表で区別する。
 
+AI家計診断はその後廃止した。`ai-diagnosis-router.ts` / `ai-diagnosis-store.ts` と対応するAPI・画面は削除済みで、以下のAI関連行は棚卸し時点の記録として残す。
+
 | 範囲 | 実装・レビュー済みの契約 | 証跡 |
 |---|---|---|
 | 認証 | 同一session snapshotから所属・担当・認証方式を解決。管理passkey/challengeと認証前の内部処理を分離 | `ac0fe0a`、Task3レビューApproved |

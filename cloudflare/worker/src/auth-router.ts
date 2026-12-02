@@ -1,4 +1,4 @@
-import type { WorkerRouteContext } from './ai-diagnosis-router'
+import type { WorkerRouteContext } from './route-context'
 import { json, readJson, HttpError } from './http'
 import { createSession, getSession, deleteSession } from './sessions'
 import { getLegacyHouseholdContext, assertHouseholdContext } from './households'

@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ session: vi.fn(), read: vi.fn(), record: vi.fn
 vi.mock('../../../cloudflare/worker/src/sessions', () => ({ getSession: mocks.session }))
 vi.mock('../../../cloudflare/worker/src/payment-status', () => ({ getPaymentStatus: mocks.read, recordPayment: mocks.record, correctPayment: mocks.correct, getPaymentOperation: mocks.operation }))
 import { routePaymentStatus } from '../../../cloudflare/worker/src/payment-router'
-import type { WorkerRouteContext } from '../../../cloudflare/worker/src/ai-diagnosis-router'
+import type { WorkerRouteContext } from '../../../cloudflare/worker/src/route-context'
 function context(path: string, method = 'GET', body?: unknown): WorkerRouteContext {
   const url = new URL('https://worker.test' + path)
   return { url, parts: url.pathname.split('/').filter(Boolean), env: { DB: {} as WorkerRouteContext['env']['DB'], WORKER_API_TOKEN: 'internal' }, runtime: createRuntime(), request: new Request(url, { method, headers: { 'x-household-session': 'token' }, ...(body ? { body: JSON.stringify(body) } : {}) }) }

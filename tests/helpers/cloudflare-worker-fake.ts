@@ -1,7 +1,5 @@
 import { createHouseholdDataSqlite } from './household-data-sqlite'
 import { createRecordsSqlite } from './records-sqlite'
-import { expect, vi } from 'vitest'
-import { handleRequest } from '../../cloudflare/worker/src/index'
 import type {
   D1DatabaseLike,
   D1PreparedStatementLike,
@@ -61,14 +59,6 @@ type FakeLoginAttemptRow = {
   updated_at: string
 }
 
-type FakeDiagnosisRow = {
-  month: string
-  result_json: string | null
-  input_hash: string | null
-  analysis_version: string | null
-  updated_at: string
-}
-
 export class FakeD1Database implements D1DatabaseLike {
   readonly executed: Array<{ query: string; params: unknown[] }> = []
   readonly batched: Array<Array<{ query: string; params: unknown[] }>> = []
@@ -108,7 +98,6 @@ export class FakeD1Database implements D1DatabaseLike {
     },
   ]
   private loginAttemptRows: FakeLoginAttemptRow[] = []
-  private diagnosisRows: FakeDiagnosisRow[] = []
   private sourceRevision = 0
 
   get currentSourceRevision(): number {
@@ -122,21 +111,16 @@ export class FakeD1Database implements D1DatabaseLike {
     expenses?: FakeExpenseRow[]
     carryovers?: FakeCarryoverRow[]
     loginAttempts?: FakeLoginAttemptRow[]
-    diagnoses?: FakeDiagnosisRow[]
     sourceRevision?: number
   } = {}) {
     this.incomeRows = rows.incomes ?? this.incomeRows
     this.expenseRows = rows.expenses ?? this.expenseRows
     this.carryoverRows = rows.carryovers ?? this.carryoverRows
     this.loginAttemptRows = rows.loginAttempts ?? this.loginAttemptRows
-    this.diagnosisRows = rows.diagnoses ?? this.diagnosisRows
     this.sourceRevision = rows.sourceRevision ?? this.sourceRevision
     this.recordSqlite.sqlite.prepare('INSERT INTO sessions(token,person,auth_method,expires_at,created_at,household_id) VALUES(?,?,?,?,?,?)').run('a'.repeat(64),null,'password','2099-01-01','2026-01-01','A')
     this.syncRecordsToSqlite()
     this.aiSqlite.sqlite.exec("INSERT INTO households(id,created_at) VALUES('A','now'); INSERT INTO ai_execution_guard(household_id,id,usage_date,daily_count,updated_at) VALUES('A',1,'1970-01-01',0,'now'); INSERT INTO ai_diagnosis_source_revision(household_id,id,revision,updated_at) VALUES('A',1,0,'now');")
-    for (const row of this.diagnosisRows) {
-      this.aiSqlite.sqlite.prepare('INSERT INTO ai_diagnoses(household_id,id,month,result_json,input_hash,analysis_version,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').run('A',crypto.randomUUID(),row.month,row.result_json,row.input_hash,row.analysis_version,row.updated_at,row.updated_at)
-    }
   }
 
   private usesAiSqlite(query: string) {
@@ -372,7 +356,6 @@ export class FakeD1Database implements D1DatabaseLike {
 
 export function createRequest(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers)
-  if (path.startsWith('/ai-diagnoses') && !headers.has('x-household-session')) headers.set('x-household-session', 'a'.repeat(64))
   return new Request(`https://api.example.test${path}`, { ...init, headers })
 }
 
@@ -381,36 +364,4 @@ export function createEnv(db = new FakeD1Database()) {
     DB: db,
     WORKER_API_TOKEN: 'secret-token',
   }
-}
-
-export const diagnosisView = {
-  month: '202601',
-  summaryText: '今月の家計は安定しています',
-  currentExpenseTotal: 120000,
-  baselineExpenseAverage: 115000,
-  unresolvedCarryoverTotal: 10000,
-  notableChanges: [],
-  positivePoints: [],
-  suggestions: [],
-  dataSufficiency: 'full',
-} as const
-
-export async function acquireLeaseForTest(db: FakeD1Database, runToken = 'run-1'): Promise<void> {
-  const response = await handleRequest(
-    createRequest('/ai-diagnoses/202601/lease', {
-      method: 'POST',
-      headers: {
-        authorization: 'Bearer secret-token',
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({ runToken }),
-    }),
-    createEnv(db),
-    {
-      randomUUID: vi.fn(() => 'diagnosis-id'),
-      now: vi.fn(() => new Date('2026-01-20T12:00:00.000Z')),
-    }
-  )
-  expect(response.status).toBe(200)
-  db.executed.length = 0
 }

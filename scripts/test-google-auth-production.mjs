@@ -46,7 +46,7 @@ mf = createMiniflare(runtimeOptions)
   const db = await mf.getD1Database('DB')
   await applyMigrations(db)
   const headers = { host: 'app.example.com', 'x-forwarded-proto': 'https', cookie: 'google_mock_scenario=member-a', 'content-type': 'application/json' }
-  for (const [path, method] of [['/api/mock/reset', 'POST'], ['/api/mock/ai-diagnosis-stats', 'GET'],
+  for (const [path, method] of [['/api/mock/reset', 'POST'],
     ['/api/mock/google/prepare', 'POST'], ['/api/mock/firebase/prepare', 'POST'], ['/api/mock/google/authorize?request=fixture', 'GET'], ['/api/mock/__google-ui-fixture.html', 'GET']]) {
     const response = await mf.dispatchFetch(`https://app.example.com${path}`, { method, headers, redirect: 'manual', ...(method === 'POST' ? { body: '{"scenario":"member-a"}' } : {}) })
     assert.equal(response.status, 404, `${path}: ${await response.text()}`)

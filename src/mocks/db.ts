@@ -13,11 +13,7 @@ interface Store {
   [table: string]: Row[]
 }
 
-const REVISION_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  incomes: ['month', 'amount'],
-  expenses: ['month', 'label', 'amount', 'is_carryover'],
-  carryovers: ['month', 'amount', 'is_cleared'],
-}
+const RECORD_TABLES: ReadonlySet<string> = new Set(['incomes', 'expenses', 'carryovers'])
 
 // instrumentationとRoute Handlerの別バンドル間でも同じストアを共有する。
 const mockGlobal = globalThis as typeof globalThis & {
@@ -41,22 +37,6 @@ export function initStore(): void {
     passkey_credentials: structuredClone(seedData.passkey_credentials),
     webauthn_challenges: [],
     waitlist_entries: [],
-    ai_diagnoses: [],
-    ai_execution_guard: [
-      {
-        household_id: '3975b870-bbfa-49fd-ae3d-d273c9f6e107',
-        id: 1,
-        run_token: null,
-        run_expires_at: null,
-        last_started_at: null,
-        usage_date: '1970-01-01',
-        daily_count: 0,
-        updated_at: '1970-01-01T00:00:00.000Z',
-      },
-    ],
-    ai_diagnosis_source_revision: [
-      { household_id: '3975b870-bbfa-49fd-ae3d-d273c9f6e107', id: 1, revision: 0, updated_at: '1970-01-01T00:00:00.000Z' },
-    ],
   }
 }
 
@@ -172,7 +152,6 @@ export function insertRows(table: string, rows: Row[]): Row[] {
   for (const row of inserted) assertRecordHousehold(table, row)
   tableData.push(...inserted)
   for (const row of inserted) trackPaymentRevision(table, row)
-  for (const row of inserted) incrementSourceRevision(table, row.household_id, 1)
   return inserted
 }
 
@@ -204,10 +183,6 @@ export function updateRows(
         trackPaymentRevision(table, before)
         if (before.month !== tableData[i].month) trackPaymentRevision(table, tableData[i])
       }
-      const fields = REVISION_FIELDS[table] ?? []
-      if (fields.some((field) => before[field] !== tableData[i][field])) {
-        incrementSourceRevision(table, before.household_id, 1)
-      }
       updated.push(tableData[i])
     }
   }
@@ -230,16 +205,7 @@ export function deleteRows(
   store[table] = tableData.filter((r) => !matchingIds.has(r.id))
   for (const row of matching) trackPaymentRevision(table, row)
   const deleted = before - store[table].length
-  for (const row of matching) incrementSourceRevision(table, row.household_id, 1)
   return deleted
-}
-
-function incrementSourceRevision(table: string, householdId: unknown, count: number): void {
-  if (!(table in REVISION_FIELDS) || count === 0) return
-  const row = getTable('ai_diagnosis_source_revision').find(row => row.household_id === householdId)
-  if (!row) throw new Error('診断source revisionが初期化されていません')
-  row.revision = Number(row.revision) + count
-  row.updated_at = new Date().toISOString()
 }
 
 export function incrementPaymentRevision(householdId: string, month: string): void {
@@ -250,13 +216,12 @@ export function incrementPaymentRevision(householdId: string, month: string): vo
 }
 
 function trackPaymentRevision(table: string, row: Row): void {
-  if (table in REVISION_FIELDS) incrementPaymentRevision(String(row.household_id), String(row.month))
+  if (RECORD_TABLES.has(table)) incrementPaymentRevision(String(row.household_id), String(row.month))
 }
 
 function assertRecordHousehold(table: string, row: Row): void {
-  if (!(table in REVISION_FIELDS)) return
-  if (typeof row.household_id !== 'string' || !getTable('households').some(household => household.id === row.household_id) ||
-    !getTable('ai_diagnosis_source_revision').some(revision => revision.household_id === row.household_id)) {
-    throw new Error('世帯と診断source revisionが初期化されていません')
+  if (!RECORD_TABLES.has(table)) return
+  if (typeof row.household_id !== 'string' || !getTable('households').some(household => household.id === row.household_id)) {
+    throw new Error('世帯が初期化されていません')
   }
 }

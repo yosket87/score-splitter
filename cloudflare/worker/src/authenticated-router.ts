@@ -2,7 +2,7 @@ import { getSession } from './sessions'
 import { HttpError } from './http'
 import { routePaymentStatus } from './payment-router'
 import { copyMonthData, getCopyMonthPreview } from './copy-month'
-import type { WorkerRouteContext } from './ai-diagnosis-router'
+import type { WorkerRouteContext } from './route-context'
 import { json, readJson } from './http'
 import {
   createRecord,

@@ -191,7 +191,7 @@ function createFakeBackupCommandRunner({
       return result.stdout
     } else if (args.length === 1 && args[0] === '--version') {
       operation = 'wrangler-version'
-      output = '4.107.0\n'
+      output = `${EXPECTED_WRANGLER_VERSION}\n`
     } else if (executable === 'git') {
       operation = 'git-head'
       output = `${VALID_GIT_HEAD_SHA}\n`
@@ -361,10 +361,18 @@ describe('本番D1バックアップのWrangler引数', () => {
     ])
   })
 
-  it('Wranglerのバージョンが厳密に4.107.0の場合だけ受け入れる', () => {
-    expect(normalizeWranglerVersion('4.107.0\n')).toBe(EXPECTED_WRANGLER_VERSION)
-    expect(() => normalizeWranglerVersion('4.107.1\n')).toThrow(/4\.107\.0/)
-    expect(() => normalizeWranglerVersion('wrangler 4.107.0\n')).toThrow(/4\.107\.0/)
+  it('期待するWranglerのバージョンはpackage-lock.jsonでinstallされる版と一致する', () => {
+    // 依存だけが更新されて期待値が取り残されると、本番バックアップが開始前に必ず失敗する
+    const lock = JSON.parse(readFileSync(path.join(process.cwd(), 'package-lock.json'), 'utf8'))
+    expect(lock.packages['node_modules/wrangler'].version).toBe(EXPECTED_WRANGLER_VERSION)
+  })
+
+  it('Wranglerのバージョンが期待値と厳密に一致する場合だけ受け入れる', () => {
+    const [major, minor, patch] = EXPECTED_WRANGLER_VERSION.split('.').map(Number)
+    const escaped = new RegExp(EXPECTED_WRANGLER_VERSION.replaceAll('.', '\\.'))
+    expect(normalizeWranglerVersion(`${EXPECTED_WRANGLER_VERSION}\n`)).toBe(EXPECTED_WRANGLER_VERSION)
+    expect(() => normalizeWranglerVersion(`${major}.${minor}.${patch + 1}\n`)).toThrow(escaped)
+    expect(() => normalizeWranglerVersion(`wrangler ${EXPECTED_WRANGLER_VERSION}\n`)).toThrow(escaped)
     expect(() => normalizeWranglerVersion(undefined)).toThrow(/取得不能/)
   })
 
@@ -557,7 +565,7 @@ describe('本番D1バックアップmanifest', () => {
       startedAt: STARTED_AT,
       completedAt: COMPLETED_AT,
       gitHeadSha: VALID_GIT_HEAD_SHA,
-      wranglerVersion: '4.107.0',
+      wranglerVersion: EXPECTED_WRANGLER_VERSION,
       database: VALID_DATABASE_INFO,
       bookmark: '00000000-0000000a-00004c9e',
       sqlPath: path.join(BACKUP_ROOT, '20260902T090000Z', 'score-splitter.sql'),
@@ -763,7 +771,7 @@ describe('本番D1バックアップmanifest', () => {
       startedAt: STARTED_AT,
       completedAt: COMPLETED_AT,
       gitHeadSha: VALID_GIT_HEAD_SHA,
-      wranglerVersion: '4.107.0',
+      wranglerVersion: EXPECTED_WRANGLER_VERSION,
       database: VALID_DATABASE_INFO,
       bookmark: '00000000-0000000a-00004c9e',
       sqlPath: path.join(BACKUP_ROOT, '20260902T090000Z', 'score-splitter.sql'),

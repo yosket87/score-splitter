@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { Header } from '@/components/layout/header'
 import { MonthlyOverview } from '@/features/monthly-overview'
@@ -13,9 +14,15 @@ import { isValidYear, isValidMonthParam, pathToMonth } from '@/lib/helpers/forma
 import { getPaymentStatus } from '@/app/actions/payment-status'
 import { getLegacyHouseholdContext } from '@/lib/api/households'
 import { requireAuth } from '@/lib/webauthn/session'
+import { monthPageTitle } from '@/lib/helpers/page-title'
 
 interface MonthPageProps {
   params: Promise<{ year: string; month: string }>
+}
+
+export async function generateMetadata({ params }: MonthPageProps): Promise<Metadata> {
+  const { year, month } = await params
+  return { title: monthPageTitle(year, month) }
 }
 
 export default async function MonthPage({ params }: MonthPageProps) {

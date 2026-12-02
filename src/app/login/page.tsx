@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { isLegacyAuthEnabled } from '@/lib/api/households'
 import { googleOAuthConfig } from '@/lib/auth/google-config'
 import { redirect } from 'next/navigation'
@@ -5,6 +6,8 @@ import { LoginForm } from './login-form'
 import { isAuthenticated } from '@/lib/webauthn/session'
 import { firebaseAuthConfig } from '@/lib/auth/firebase-config'
 import { headers } from 'next/headers'
+
+export const metadata: Metadata = { title: 'ログイン' }
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ google?: string | string[]; firebase?: string | string[] }> }) {
   if (await isAuthenticated()) {

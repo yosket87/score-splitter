@@ -8,7 +8,8 @@ const metadataBase = new URL(
 
 export const metadata: Metadata = {
   metadataBase,
-  title: 'ヤマワケ（仮称）| ふたりの収入から経費を引いて、残りを山分け',
+  // ルートレイアウトの title.template を適用しない（LP は完成形のタイトルを持つ）
+  title: { absolute: 'ヤマワケ（仮称）| ふたりの収入から経費を引いて、残りを山分け' },
   description:
     '共働き夫婦の毎月の精算を1つの数字で終わらせる家計アプリを準備中。収入合算から共通経費を引いて残りを山分けする精算額を自動計算します。ウェイトリスト受付中。',
   robots: { index: true, follow: true },

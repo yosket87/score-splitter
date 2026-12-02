@@ -73,7 +73,7 @@ describe('Header', () => {
 
 describe('アプリメタデータ', () => {
   it('ヤマワケをアプリ名として公開する', () => {
-    expect(metadata.title).toBe('ヤマワケ')
+    expect(metadata.title).toEqual({ default: 'ヤマワケ', template: '%s | ヤマワケ' })
     expect(metadata.applicationName).toBe('ヤマワケ')
   })
 })

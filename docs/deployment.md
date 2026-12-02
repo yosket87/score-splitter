@@ -8,7 +8,8 @@ Next.js/OpenNextのroot Worker 1つをCloudflare Workersにホストする。通
 |--------|------------|------|
 | `score-splitter` | `wrangler.jsonc`（root） | 本番のNext.js/OpenNext + 本番D1 `score-splitter` |
 | `score-splitter-dev` | `wrangler.jsonc` の `env.dev` | 開発・PR PreviewのNext.js/OpenNext + 開発D1 `score-splitter-db-dev` |
-| `score-splitter-api` | `cloudflare/worker/wrangler.jsonc` + `src/index.ts` | 旧HTTP入口。D1ドメイン関数は共有し、安定確認まで切り戻し用に保持 |
+
+`cloudflare/worker/wrangler.jsonc` は本番D1のバックアップ（`npm run backup:d1:production`）が使うD1操作専用の設定で、`main`・`routes` を持たずWorkerとしてはデプロイできない。旧HTTP API Worker `score-splitter-api` と `api.yamawake.app` は2026-12-02に削除した。
 
 ## カスタムドメイン（yamawake.app）
 
@@ -18,14 +19,12 @@ Cloudflare Custom Domains（各 `wrangler.jsonc` の `routes` + `custom_domain: 
 |--------|-------------|------|
 | `yamawake.app` | `score-splitter` | ウェイトリストLP（`/` を `/lp` へrewrite） |
 | `app.yamawake.app` | `score-splitter` | アプリ本体 |
-| `api.yamawake.app` | `score-splitter-api` | 旧HTTP API（rollback-only） |
 | `www.yamawake.app` | （Workerなし） | ゾーンのRedirect Ruleで `yamawake.app` へ301 |
 
 - LP/アプリの出し分けは `src/middleware.ts` のホスト判定で行う。apexのアプリ系パスは `app.yamawake.app` へ307、`/lp` の正規URLは `https://yamawake.app/` に一本化（308）。localhost / workers.dev / preview URLは従来挙動
 - ホストを跨ぐのはredirectのみ（rewriteは同一ホスト内）なので、Server Actionsの `experimental.serverActions.allowedOrigins` は不要。将来ホスト跨ぎrewriteを導入する場合のみ設定が必要
 - `NEXT_PUBLIC_SITE_URL`（LPの `metadataBase` 用）はLPが静的プリレンダリングされるためビルド時に必要。Workers Builds（score-splitter）のビルド変数にも `https://yamawake.app` を設定すること
 - www用のDNS（`www` をProxiedでCNAME → `yamawake.app`）とRedirect Rule（`www.yamawake.app/*` → `https://yamawake.app/$1`、301）はダッシュボードで手動設定
-- 旧 `score-splitter-api` とそのworkers.dev URLは、一本化後の障害時の切り戻し判断が終わるまで保持する。通常リクエストは旧APIへ送らない
 
 ## Workers Builds（Git連携）の設定値
 
@@ -69,8 +68,6 @@ npx wrangler secret put APP_PASSWORD_HASH_BASE64 --env dev
 4. devのPRビルドを実行し、Branch Alias Preview URLで以下の項目を確認する。手動確認は `npm run upload:dev` を使い、本番の既定コマンドを流用しない。
 5. 本番公開は別途明示承認を得てから行う。「本番バックアップとPRゲート」に従ってバックアップ・実体検証を済ませ、本番D1へ追加migrationを先行適用し、pending 0件と必要Secretを確認してから本番Workerを公開する。
 
-`deploy:worker` / `migrate:worker:remote` は旧APIへ切り戻す場合だけのコマンドであり、devの確認には使用しない。
-
 ### 開発 / production smoke checklist
 
 - migration statusがpending 0件である。
@@ -87,7 +84,7 @@ npx wrangler secret put APP_PASSWORD_HASH_BASE64 --env dev
 2. 開発D1へ `npm run migrate:dev` で0016を適用し、pending 0件と上記smoke checklistを確認する。
 3. 本番は「本番バックアップとPRゲート」に従ってバックアップ・実体検証のPASSを得てから0016を適用し、pending 0件と通常の支出更新を確認する。削除したAI診断結果と分類はバックアップにだけ残る。
 
-0016の適用後は、切り戻し先を0016を含む版以降のVersionに限る。それより前のroot Version（`npx wrangler rollback`）や、PR2以降のコードで再デプロイしていない旧API Worker `score-splitter-api` は、支出の更新でAI分類列を参照して失敗するため使わない。それより前の版へ戻す必要がある場合は、適用前に取得したバックアップからD1をrestoreしてから戻す。
+0016の適用後は、切り戻し先を0016を含む版以降のVersionに限る。それより前のroot Version（`npx wrangler rollback`）は、支出の更新でAI分類列を参照して失敗するため使わない。それより前の版へ戻す必要がある場合は、適用前に取得したバックアップからD1をrestoreしてから戻す。
 
 ### AI家計診断の廃止後の後片付け
 
@@ -95,6 +92,8 @@ AI家計診断（OpenAI連携）は廃止した。アプリ公開後、権限を
 
 - `npx wrangler secret delete OPENAI_API_KEY` と `npx wrangler secret delete OPENAI_API_KEY --env dev` で、本番・開発Workerの不要Secretを削除する。
 - OpenAI Platformで、このアプリ用のAPIキーを失効させる。
+
+2026-12-02に本番・開発Workerの `OPENAI_API_KEY` を削除し、OpenAI側のキーも失効させた。
 
 ## 手動デプロイ
 
@@ -192,7 +191,7 @@ revert PRをマージしてデプロイを再開する場合も、ローカルHE
 
 いずれの切り戻しもD1のrestoreやmigrationは行わない。開発構成・開発Secret、本番Secret、共有Build tokenの名前や権限、旧API Worker・URL・Secret、default/goaltech-zeroの認証プロファイルは今回変更しない。
 
-## 旧APIへの切り戻し
+## 障害時の切り戻し
 
 一本化後のroot Workerで障害が発生した場合は、まず `score-splitter` を問題発生前のVersionへ戻す。対象Versionは事前に `npx wrangler deployments list --name score-splitter --json` で確認し、バックアップPASSとユーザーの明示承認後に次を実行する。
 
@@ -200,19 +199,7 @@ revert PRをマージしてデプロイを再開する場合も、ローカルHE
 npx wrangler rollback <旧Version ID> --name score-splitter
 ```
 
-切り戻し判断前に、所有者がCloudflareの設定画面で旧 `score-splitter-api` とpreviewそれぞれのrouting（Custom Domain・workers.dev・preview URL）とbindingの存在を確認し、確認日時・対象Worker/Version・存在の有無だけを記録する。Git連携解除だけでは旧入口が到達不能とは判断しない。この文書は現行の稼働Versionやroutingの確認済み証跡ではなく、HTTP入口は引き続き切り戻し用に保持する。
-
-旧APIには非空の文字列secret `WORKER_API_TOKEN`、旧HTTP経路を使うrootには `CLOUDFLARE_WORKER_API_TOKEN` が必要。値は表示・コピー・ログ出力せず、設定画面でbindingの存在だけを確認する。設定が欠落・空・不正型の場合、旧APIの保護ルートは処理前に401で拒否する。存在確認は値の妥当性や双方の一致を保証しないため、不足や不一致が疑われる場合は切り戻しを止め、別途承認されたsecret設定手順で解消する。公開 `POST /waitlist` はこのBearer認証を要求せず、通常のroot→D1直接経路にはこのsecretを追加しない。
-
-旧HTTP APIへ切り戻す必要がある場合の前提は、`api.yamawake.app` のCustom Domain routeが `score-splitter-api` に残っていること、`cloudflare/worker/wrangler.jsonc` が本番D1 `score-splitter`を指すこと、API側secret `WORKER_API_TOKEN` とroot側secret `CLOUDFLARE_WORKER_API_TOKEN` が同じBearer値であること。旧API Workerを再デプロイする場合は次を使う。
-
-```bash
-npx wrangler secret put WORKER_API_TOKEN --config cloudflare/worker/wrangler.jsonc
-npx wrangler secret put CLOUDFLARE_WORKER_API_TOKEN
-npx wrangler deploy --config cloudflare/worker/wrangler.jsonc
-```
-
-0016適用後の制約（「0016（AI家計診断の表・列の削除）の適用順」）に従い、0016を含む版より前へは戻さない。旧API経路を使う旧root Versionへ戻した後だけ、rootのrollback-only変数 `CLOUDFLARE_WORKER_API_URL=https://api.yamawake.app` とBearer secretが有効になる。復旧後はroot Workerを最新Versionへ戻し、旧APIの再デプロイ・secret変更が必要だった場合は履歴へ記録する。D1 restoreは別操作であり、自動で行わない。
+旧HTTP API Worker `score-splitter-api`、`api.yamawake.app`、API側secret `WORKER_API_TOKEN` は2026-12-02に削除したため、旧HTTP APIへの切り戻しはできない。切り戻しは上記の `score-splitter` のVersion rollbackに限り、0016適用後の制約（「0016（AI家計診断の表・列の削除）の適用順」）に従って0016を含む版より前へは戻さない。D1 restoreは別操作であり、自動で行わない。
 
 ## ドメイン変更時のパスキー再登録
 
@@ -222,7 +209,7 @@ WebAuthnのパスキーはRP ID（ドメイン）に紐づくため、ホステ�
 
 - フロントエンドはVercelホスティングから本構成（OpenNext + Workers Builds）へ移行済み
 - Vercel廃止手順: Git連携を解除 → Cloudflare側の安定稼働を確認 → Vercelプロジェクトを削除
-- Vercelに旧Worker APIトークンを設定していた場合は、旧APIの安定確認・廃止時に `WORKER_API_TOKEN` / `CLOUDFLARE_WORKER_API_TOKEN` をローテーションまたは削除する
+- Vercelに旧Worker APIトークンを設定していた場合は、`WORKER_API_TOKEN` / `CLOUDFLARE_WORKER_API_TOKEN` を削除する（旧APIは2026-12-02に廃止済み）
 
 ## 振込記録機能の移行
 

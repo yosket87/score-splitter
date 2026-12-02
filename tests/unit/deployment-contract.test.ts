@@ -2,17 +2,14 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 describe('deployment gate', () => {
-  it('remote migration成功後だけAPI Workerをdeployする', () => {
-    const packageJson = JSON.parse(readFileSync('package.json', 'utf8')) as {
+  it('廃止した旧API Workerをデプロイするスクリプトを持たない', () => {
+    const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as {
       scripts: Record<string, string>
     }
 
-    expect(packageJson.scripts['migrate:worker:remote']).toContain(
-      'd1 migrations apply score-splitter --remote'
-    )
-    expect(packageJson.scripts['deploy:worker']).toMatch(
-      /^npm run migrate:worker:remote && wrangler deploy /
-    )
+    expect(scripts).not.toHaveProperty('deploy:worker')
+    expect(scripts).not.toHaveProperty('migrate:worker:remote')
+    expect(Object.values(scripts).filter(script => script.includes('cloudflare/worker/wrangler.jsonc'))).toEqual([])
   })
 
   it('開発のmigrationとpreviewは明示的にdev環境だけを対象とする', () => {

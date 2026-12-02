@@ -35,8 +35,6 @@ npm install
 `.env.local` ファイルを作成し、以下の環境変数を設定してください：
 
 ```
-CLOUDFLARE_WORKER_API_URL=your_worker_api_url
-CLOUDFLARE_WORKER_API_TOKEN=your_worker_api_token
 APP_PASSWORD_HASH_BASE64=your_password_hash_base64
 WEBAUTHN_RP_ID=localhost
 WEBAUTHN_RP_ORIGIN=http://localhost:3000
@@ -59,7 +57,6 @@ npm run dev
 | `npm run build` | 本番ビルド |
 | `npm run preview` | workerd上でローカル実行（要 `.dev.vars`） |
 | `npm run deploy` | フロントエンドをCloudflare Workersへデプロイ |
-| `npm run deploy:worker` | Worker APIをデプロイ |
 | `npm run lint` | ESLint実行 |
 | `npm run test` | テスト（ウォッチモード） |
 | `npm run test:run` | テスト（単発実行） |

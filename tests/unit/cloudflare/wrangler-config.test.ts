@@ -36,8 +36,8 @@ type WranglerConfig = {
   vars: Record<string, string>
 }
 
-function readWranglerConfig(): WranglerConfig {
-  const configText = readFileSync(path.join(repositoryRoot, 'wrangler.jsonc'), 'utf8')
+function readWranglerConfig(file = 'wrangler.jsonc'): WranglerConfig {
+  const configText = readFileSync(path.join(repositoryRoot, file), 'utf8')
   const jsonText = configText.replace(/^\s*\/\/.*(?:\r?\n|$)/gm, '')
 
   return JSON.parse(jsonText) as WranglerConfig
@@ -84,11 +84,27 @@ describe('root Wrangler 本番・開発環境設定', () => {
     expect(development?.d1_databases[0]?.database_id).not.toBe(PRODUCTION_D1_ID)
   })
 
-  it('dev環境には旧API Worker URLを定義しない', () => {
+  it('廃止した旧API Worker URLを本番・開発のどちらにも定義しない', () => {
     const config = readWranglerConfig()
 
-    expect(config.vars.CLOUDFLARE_WORKER_API_URL).toBe('https://api.yamawake.app')
+    expect(config.vars).not.toHaveProperty('CLOUDFLARE_WORKER_API_URL')
     expect(config.env?.dev?.vars).not.toHaveProperty('CLOUDFLARE_WORKER_API_URL')
+  })
+
+  it('バックアップ用のD1操作専用設定は本番D1だけを指し、Workerをデプロイできない', () => {
+    const config = readWranglerConfig('cloudflare/worker/wrangler.jsonc') as WranglerConfig & Record<string, unknown>
+
+    // main・routes・workers_dev が無ければ wrangler deploy は失敗し、旧APIを再作成できない。
+    expect(config).not.toHaveProperty('main')
+    expect(config).not.toHaveProperty('routes')
+    expect(config).not.toHaveProperty('workers_dev')
+    expect(config.name).not.toBe('score-splitter-api')
+    expect(config.d1_databases).toEqual([{
+      binding: 'DB',
+      database_name: 'score-splitter',
+      database_id: PRODUCTION_D1_ID,
+      migrations_dir: 'migrations',
+    }])
   })
 
   it('開発Worker向けのデプロイ、アップロード、migrationスクリプトを持つ', () => {

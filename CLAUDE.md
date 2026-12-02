@@ -19,7 +19,6 @@ npm run lint         # ESLint実行
 # デプロイ (Cloudflare Workers)
 npm run preview      # workerd上でローカル実行 (要 .dev.vars、localhost:8787)
 npm run deploy       # フロントエンド (score-splitter) をデプロイ
-npm run deploy:worker # Worker API (score-splitter-api) をデプロイ
 npm run cf-typegen   # wrangler.jsonc の vars 変更後に環境変数型を再生成
 
 # テスト
@@ -76,7 +75,7 @@ tests/
 - Vitest + Playwright
 
 ### Cloudflare構成の注意
-- wrangler設定は2ファイル: root `wrangler.jsonc`（フロント `score-splitter`）と `cloudflare/worker/wrangler.jsonc`（API `score-splitter-api`）
+- wrangler設定は2ファイル: root `wrangler.jsonc`（本番 `score-splitter` / 開発 `score-splitter-dev`）と `cloudflare/worker/wrangler.jsonc`（本番D1バックアップ用のD1操作専用設定。デプロイしない）
 - `process.env.*` はリクエストコンテキスト内（Server Actions/RSCの関数内）でのみ読み出す。モジュールトップレベルで読むとWorker実行時に `undefined` になる
 - 詳細: [docs/deployment.md](docs/deployment.md)
 

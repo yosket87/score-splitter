@@ -72,8 +72,7 @@ export function createRecordHandlers(baseUrl: string, token: string) {
         return success()
       }
       const input = inputRecord(table, body)
-      const reset = table === 'expenses' && existing.label !== input.label ? { ai_category: null, ai_category_source: null, ai_categorized_at: null } : {}
-      return data(apiRow(table, updateRows(table, scopedId, { ...input, month: existing.month, ...reset })[0]))
+      return data(apiRow(table, updateRows(table, scopedId, { ...input, month: existing.month })[0]))
     }
     catch (error) {
       if (error instanceof SyntaxError) return HttpResponse.json({error:'JSONの形式が不正です'},{status:400})

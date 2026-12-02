@@ -11,8 +11,6 @@ export function createHouseholdDataSqlite() {
   const directory = 'cloudflare/worker/migrations/'
   for (const file of readdirSync(directory).filter(file => file.endsWith('.sql')).sort()) sqlite.exec(readFileSync(directory + file, 'utf8'))
   sqlite.prepare('INSERT INTO households(id,created_at) VALUES(?,?)').run(householdB.householdId, 'now')
-  sqlite.prepare("INSERT INTO ai_execution_guard(household_id,id,usage_date,daily_count,updated_at) VALUES(?,1,'1970-01-01',0,'now')").run(householdB.householdId)
-  sqlite.prepare("INSERT INTO ai_diagnosis_source_revision(household_id,id,revision,updated_at) VALUES(?,1,0,'now')").run(householdB.householdId)
   const changes = () => Number(sqlite.prepare('SELECT total_changes() n').get()?.n)
   const statement = (query: string, params: SQLInputValue[]): D1PreparedStatementLike => ({
     bind: (...values) => statement(query, values as SQLInputValue[]),

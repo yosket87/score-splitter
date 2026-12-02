@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-// migration名と追加される業務表を明示し、未知schemaは安全側で拒否する。
+// migration名と追加・削除される業務表を明示し、未知schemaは安全側で拒否する。
 export const BACKUP_MIGRATIONS = Object.freeze([
   {
     name: '0001_initial.sql',
@@ -32,7 +32,26 @@ export const BACKUP_MIGRATIONS = Object.freeze([
   },
   { name: '0014_add_firebase_auth.sql', tables: ['firebase_identities', 'firebase_migration_requests'] },
   { name: '0015_extend_mobile_sessions.sql', tables: [] },
-].map((migration) => Object.freeze({ ...migration, tables: Object.freeze(migration.tables) })))
+  {
+    name: '0016_drop_ai_diagnosis.sql',
+    tables: [],
+    droppedTables: ['ai_diagnoses', 'ai_execution_guard', 'ai_diagnosis_source_revision'],
+  },
+].map((migration) => Object.freeze({
+  ...migration,
+  tables: Object.freeze(migration.tables),
+  droppedTables: Object.freeze(migration.droppedTables ?? []),
+})))
+
+// 適用済みmigrationの順に業務表を追加・削除し、その段階で存在すべき表を求める。
+export function expectedTablesForStage(stageLength) {
+  const tables = new Set()
+  for (const migration of BACKUP_MIGRATIONS.slice(0, stageLength)) {
+    for (const name of migration.tables) tables.add(name)
+    for (const name of migration.droppedTables) tables.delete(name)
+  }
+  return [...tables].sort()
+}
 
 // SQLite予約表と、D1が使用する既知の内部表だけを除外する。
 export const SCHEMA_TABLES_SQL = "SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name;"
@@ -66,7 +85,7 @@ export function resolveBackupSchema(tables, migrations, objects = []) {
     throw new Error('schemaのテーブル一覧が不正です')
   }
   const businessTables = tables.filter((name) => !name.startsWith('sqlite_') && !internalTables.has(name)).sort()
-  const expected = BACKUP_MIGRATIONS.slice(0, migrations.length).flatMap((migration) => migration.tables).sort()
+  const expected = expectedTablesForStage(migrations.length)
   if (JSON.stringify(businessTables) !== JSON.stringify(expected)) {
     throw new Error('schemaの業務テーブル集合が適用済みmigrationと一致しません')
   }

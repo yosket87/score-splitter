@@ -28,6 +28,7 @@ describe('deployment gate', () => {
 
     expect(runbook).toContain('npx wrangler secret delete OPENAI_API_KEY --env dev')
     expect(runbook).not.toContain('secret put OPENAI_API_KEY')
+    expect(runbook).toContain('0016の適用後は、切り戻し先を0016を含む版以降のVersionに限る')
     expect(runbook).toContain('pending 0件')
     expect(runbook).toContain('score-splitter-dev')
     expect(runbook).toContain('バックアップ・実体検証')

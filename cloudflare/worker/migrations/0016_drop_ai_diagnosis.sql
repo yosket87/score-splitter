@@ -1,0 +1,29 @@
+-- AI家計診断の廃止に伴い、AI専用のトリガー・テーブル・支出分類列を削除する。
+-- アプリ側のAI処理を削除した版を公開し、本番D1のバックアップ・実体検証を済ませてから適用する。
+-- 明細3表の更新ごとにAI用revisionを加算していたトリガーを先に外し、通常の家計操作がAI表へ依存しないようにする。
+DROP TRIGGER increment_ai_revision_after_carryover_delete;
+DROP TRIGGER increment_ai_revision_after_carryover_insert;
+DROP TRIGGER increment_ai_revision_after_carryover_update;
+DROP TRIGGER increment_ai_revision_after_expense_delete;
+DROP TRIGGER increment_ai_revision_after_expense_insert;
+DROP TRIGGER increment_ai_revision_after_expense_update;
+DROP TRIGGER increment_ai_revision_after_income_delete;
+DROP TRIGGER increment_ai_revision_after_income_insert;
+DROP TRIGGER increment_ai_revision_after_income_update;
+
+DROP TRIGGER release_ai_execution_guard;
+DROP TRIGGER ai_diagnoses_household_insert;
+DROP TRIGGER ai_diagnoses_household_update;
+DROP TRIGGER ai_execution_guard_household_insert;
+DROP TRIGGER ai_execution_guard_household_update;
+DROP TRIGGER ai_diagnosis_source_revision_household_insert;
+DROP TRIGGER ai_diagnosis_source_revision_household_update;
+
+DROP TABLE ai_diagnoses;
+DROP TABLE ai_execution_guard;
+DROP TABLE ai_diagnosis_source_revision;
+
+-- 列自身のCHECKだけを持ち、索引・トリガー・他列から参照されない列なので DROP COLUMN で削除できる。
+ALTER TABLE expenses DROP COLUMN ai_categorized_at;
+ALTER TABLE expenses DROP COLUMN ai_category_source;
+ALTER TABLE expenses DROP COLUMN ai_category;

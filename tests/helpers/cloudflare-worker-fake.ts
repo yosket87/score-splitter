@@ -43,9 +43,6 @@ type FakeIncomeRow = {
 
 export type FakeExpenseRow = FakeIncomeRow & {
   is_carryover: number
-  ai_category?: string | null
-  ai_category_source?: string | null
-  ai_categorized_at?: string | null
 }
 
 type FakeCarryoverRow = FakeIncomeRow & {
@@ -98,45 +95,44 @@ export class FakeD1Database implements D1DatabaseLike {
     },
   ]
   private loginAttemptRows: FakeLoginAttemptRow[] = []
-  private sourceRevision = 0
+  // 明細3表への書込回数。月コピー等が実際に明細を変更したかの確認に使う。
+  private recordWriteCount = 0
 
-  get currentSourceRevision(): number {
-    return this.sourceRevision
+  get currentRecordWriteCount(): number {
+    return this.recordWriteCount
   }
   readonly recordSqlite = createRecordsSqlite()
-  readonly aiSqlite = createHouseholdDataSqlite()
+  readonly householdSqlite = createHouseholdDataSqlite()
 
   constructor(rows: {
     incomes?: FakeIncomeRow[]
     expenses?: FakeExpenseRow[]
     carryovers?: FakeCarryoverRow[]
     loginAttempts?: FakeLoginAttemptRow[]
-    sourceRevision?: number
   } = {}) {
     this.incomeRows = rows.incomes ?? this.incomeRows
     this.expenseRows = rows.expenses ?? this.expenseRows
     this.carryoverRows = rows.carryovers ?? this.carryoverRows
     this.loginAttemptRows = rows.loginAttempts ?? this.loginAttemptRows
-    this.sourceRevision = rows.sourceRevision ?? this.sourceRevision
     this.recordSqlite.sqlite.prepare('INSERT INTO sessions(token,person,auth_method,expires_at,created_at,household_id) VALUES(?,?,?,?,?,?)').run('a'.repeat(64),null,'password','2099-01-01','2026-01-01','A')
     this.syncRecordsToSqlite()
-    this.aiSqlite.sqlite.exec("INSERT INTO households(id,created_at) VALUES('A','now'); INSERT INTO ai_execution_guard(household_id,id,usage_date,daily_count,updated_at) VALUES('A',1,'1970-01-01',0,'now'); INSERT INTO ai_diagnosis_source_revision(household_id,id,revision,updated_at) VALUES('A',1,0,'now');")
+    this.householdSqlite.sqlite.exec("INSERT INTO households(id,created_at) VALUES('A','now');")
   }
 
-  private usesAiSqlite(query: string) {
-    return query.includes('ai_diagnos') || query.includes('ai_execution') || query.startsWith('WITH requested') || /SELECT (month, amount|id, month, label, amount, is_carryover, ai_category)/.test(query)
+  // 月別集計は全migration適用済みのSQLiteで実行し、本番と同じ世帯制約を通す。
+  private usesHouseholdSqlite(query: string) {
+    return query.startsWith('SELECT month, amount')
   }
-  private syncAiInputs() {
+  private syncHouseholdInputs() {
     for (const [table, rows] of [['incomes', this.incomeRows], ['expenses', this.expenseRows], ['carryovers', this.carryoverRows]] as const) {
-      this.aiSqlite.sqlite.exec(`DELETE FROM ${table}`)
+      this.householdSqlite.sqlite.exec(`DELETE FROM ${table}`)
       for (const row of rows) {
         const record = { ...row, household_id: row.household_id ?? 'A' }
-        const columns = new Set(this.aiSqlite.sqlite.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name))
+        const columns = new Set(this.householdSqlite.sqlite.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name))
         const keys = Object.keys(record).filter(key => columns.has(key))
-        this.aiSqlite.sqlite.prepare(`INSERT INTO ${table} (${keys.join(',')}) VALUES (${keys.map(()=>'?').join(',')})`).run(...keys.map(key => (record as Record<string, string | number | null>)[key]))
+        this.householdSqlite.sqlite.prepare(`INSERT INTO ${table} (${keys.join(',')}) VALUES (${keys.map(()=>'?').join(',')})`).run(...keys.map(key => (record as Record<string, string | number | null>)[key]))
       }
     }
-    this.aiSqlite.sqlite.prepare("UPDATE ai_diagnosis_source_revision SET revision=? WHERE household_id='A'").run(this.sourceRevision)
   }
 
 
@@ -169,17 +165,17 @@ export class FakeD1Database implements D1DatabaseLike {
       }
     })
     this.batched.push(batch)
-    if (batch.some(item => this.usesAiSqlite(item.query))) {
-      this.syncAiInputs()
+    if (batch.some(item => this.usesHouseholdSqlite(item.query))) {
+      this.syncHouseholdInputs()
       this.executed.push(...batch)
-      return this.aiSqlite.db.batch(batch.map(item => this.aiSqlite.db.prepare(item.query).bind(...item.params)))
+      return this.householdSqlite.db.batch(batch.map(item => this.householdSqlite.db.prepare(item.query).bind(...item.params)))
     }
     if (batch[0]?.query.startsWith('WITH selected')) {
       this.syncRecordsToSqlite()
       this.executed.push(...batch)
       const results = await this.recordSqlite.db.batch(batch.map(item => this.recordSqlite.db.prepare(item.query).bind(...item.params)))
       this.syncRecordsFromSqlite()
-      this.sourceRevision += results.reduce((sum,row)=>sum+(row.meta?.changes ?? 0),0)
+      this.recordWriteCount += results.reduce((sum,row)=>sum+(row.meta?.changes ?? 0),0)
       return results
     }
     const results: D1ResultLike[] = []
@@ -195,12 +191,12 @@ export class FakeD1Database implements D1DatabaseLike {
 
   async first<T>(query: string, params: unknown[]): Promise<T | null> {
     this.executed.push({ query, params })
-    if (this.usesAiSqlite(query)) {
-      this.syncAiInputs()
-      const result = await this.aiSqlite.db.prepare(query).bind(...params).first<T>()
+    if (this.usesHouseholdSqlite(query)) {
+      this.syncHouseholdInputs()
+      const result = await this.householdSqlite.db.prepare(query).bind(...params).first<T>()
       return result
     }
-    if (query.includes('household_id') && !query.includes('ai_diagnos') && !query.includes('ai_execution')) {
+    if (query.includes('household_id')) {
       this.syncRecordsToSqlite()
       const result = await this.recordSqlite.db.prepare(query).bind(...params).first<T>()
       return result
@@ -220,13 +216,12 @@ export class FakeD1Database implements D1DatabaseLike {
 
   async all<T>(query: string, params: unknown[]): Promise<{ results: T[] }> {
     this.executed.push({ query, params })
-    if (this.usesAiSqlite(query)) {
-      this.syncAiInputs()
-      const result = await this.aiSqlite.db.prepare(query).bind(...params).all<T>()
-      if (query.startsWith('WITH requested')) this.expenseRows = this.aiSqlite.sqlite.prepare('SELECT * FROM expenses').all() as FakeExpenseRow[]
+    if (this.usesHouseholdSqlite(query)) {
+      this.syncHouseholdInputs()
+      const result = await this.householdSqlite.db.prepare(query).bind(...params).all<T>()
       return result
     }
-    if (query.includes('household_id') && !query.includes('ai_diagnos') && !query.includes('ai_execution')) {
+    if (query.includes('household_id')) {
       this.syncRecordsToSqlite()
       const result = await this.recordSqlite.db.prepare(query).bind(...params).all<T>()
       return result
@@ -267,16 +262,16 @@ export class FakeD1Database implements D1DatabaseLike {
 
   async run(query: string, params: unknown[]): Promise<D1ResultLike> {
     this.executed.push({ query, params })
-    if (this.usesAiSqlite(query)) {
-      this.syncAiInputs()
-      const result = await this.aiSqlite.db.prepare(query).bind(...params).run()
+    if (this.usesHouseholdSqlite(query)) {
+      this.syncHouseholdInputs()
+      const result = await this.householdSqlite.db.prepare(query).bind(...params).run()
       return result
     }
-    if (query.includes('household_id') && !query.includes('ai_diagnos') && !query.includes('ai_execution')) {
+    if (query.includes('household_id')) {
       this.syncRecordsToSqlite()
       const result = await this.recordSqlite.db.prepare(query).bind(...params).run()
       this.syncRecordsFromSqlite()
-      this.sourceRevision += result.meta?.changes ?? 0
+      this.recordWriteCount += result.meta?.changes ?? 0
       return result
     }
 
@@ -345,10 +340,9 @@ export class FakeD1Database implements D1DatabaseLike {
     }
     if (
       /^(INSERT INTO|DELETE FROM) (incomes|expenses|carryovers)/.test(query) ||
-      (/^UPDATE (incomes|expenses|carryovers)\s+SET/.test(query) &&
-        !query.startsWith('UPDATE expenses\nSET ai_category'))
+      /^UPDATE (incomes|expenses|carryovers)\s+SET/.test(query)
     ) {
-      this.sourceRevision += 1
+      this.recordWriteCount += 1
     }
     return { success: true, meta: { changes: 1 } }
   }

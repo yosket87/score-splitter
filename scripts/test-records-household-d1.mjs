@@ -19,8 +19,6 @@ try {
   }
   const A={householdId:(await real.prepare("SELECT id FROM households WHERE legacy_auth_key='legacy'").first()).id},B={householdId:'B'}
   await real.prepare('INSERT INTO households(id,created_at) VALUES(?,?)').bind('B','2026-09-05').run()
-  await real.prepare("INSERT INTO ai_execution_guard(household_id,id,usage_date,daily_count,updated_at) VALUES('B',1,'1970-01-01',0,'now')").run()
-  await real.prepare("INSERT INTO ai_diagnosis_source_revision(household_id,id,revision,updated_at) VALUES('B',1,0,'now')").run()
   const runtime={randomUUID:()=>crypto.randomUUID(),now:()=>new Date('2026-09-05')}
   const seed=(context,type,month,label='同名',extra={})=>api.createRecord(real,runtime,context,type,{month,label,person:'husband',amount:type==='income'?100:-100,...extra})
   const input=async(sourceMonth='202608',extra={})=>{
@@ -46,7 +44,7 @@ try {
   const source=await seed(A,'income','202608'),foreign=await seed(B,'income','202608')
   await seed(A,'income','202609'); await seed(B,'income','202609')
   const wrap=(sql,params=[])=>({prepare:sql=>real.prepare(sql),batch:async statements=>{await real.prepare(sql).bind(...params).run();return real.batch(statements)}})
-  const records=async()=>Promise.all(['incomes','expenses','carryovers','month_payment_revisions','ai_diagnosis_source_revision'].map(async t=>(await real.prepare(`SELECT * FROM ${t} ORDER BY 1`).all()).results))
+  const records=async()=>Promise.all(['incomes','expenses','carryovers','month_payment_revisions'].map(async t=>(await real.prepare(`SELECT * FROM ${t} ORDER BY 1`).all()).results))
   for(const id of [foreign.id,'missing']) {
     const request=await input();request.selectedItems.push({...request.selectedItems[0],id})
     const before=await records()

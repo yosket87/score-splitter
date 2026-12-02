@@ -24,7 +24,6 @@ beforeEach(async()=>{
  context=createFirebaseSqlite({fixture:false});fixture.db=context.db
  const now=new Date().toISOString()
  context.sqlite.prepare("INSERT INTO households(id,created_at) VALUES('household-b',?)").run(now)
- context.sqlite.prepare("INSERT INTO ai_diagnosis_source_revision(household_id,id,revision,updated_at) VALUES('household-b',1,0,?)").run(now)
  for(const [suffix,household] of [['a',legacyHouseholdId],['b','household-b']]) {
   context.sqlite.prepare('INSERT INTO users(id,created_at,updated_at) VALUES(?,?,?)').run(`user-${suffix}`,now,now)
   context.sqlite.prepare('INSERT INTO household_memberships(id,user_id,household_id,default_person,created_at) VALUES(?,?,?,?,?)').run(`member-${suffix}`,`user-${suffix}`,household,'husband',now)

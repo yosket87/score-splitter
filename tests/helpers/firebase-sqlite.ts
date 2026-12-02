@@ -7,7 +7,10 @@ export function createFirebaseSqlite({ migrate = true, fixture = true } = {}) {
   const applyFirebase = (sql = readFileSync(`cloudflare/worker/migrations/${firebaseMigration}`, 'utf8')) => context.apply(sql)
   if (migrate) {
     applyFirebase()
-    context.apply(readFileSync('cloudflare/worker/migrations/0015_extend_mobile_sessions.sql', 'utf8'))
+    // migrate時は0014以降の全migrationを当て、現行スキーマで検証する。
+    for (const name of ['0015_extend_mobile_sessions.sql', '0016_drop_ai_diagnosis.sql']) {
+      context.apply(readFileSync(`cloudflare/worker/migrations/${name}`, 'utf8'))
+    }
   }
   return { ...context, applyFirebase }
 }

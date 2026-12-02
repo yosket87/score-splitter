@@ -208,6 +208,7 @@ Firebase専用JobはChromiumを使用し、通常のE2E Jobが3ブラウザを�
 - `npm run test:d1:household-migrations`: 一時設定とローカルWrangler D1で、0010/0011の途中失敗によるデータ・DDL・trigger・適用台帳のrollback、正規SQL再適用、immutable/FK保護を確認。0011は4故障点と旧NULL追記の最終補完も検証。remoteへ接続しない。
 - 実D1検証は通常Unitから独立。Node 22のSQLite標準モジュールがExperimentalWarningを出す場合がある。失敗を無視する設定は使わない。
 - `npm run test:d1:records`: 同額同キーの繰越共存、コピー元競合、繰越集合変更、skip/replaceとrevisionを含むrollback。
+- `tests/unit/cloudflare/drop-ai-diagnosis-migration.test.ts`: 0016がAI3表・関連トリガー・支出のAI分類列だけを削除し、明細と振込revisionトリガーを保持すること、適用後はAI用revision行のない世帯でも明細を更新できることを検証。
 - `npm run test:d1:payment-household`: 同月2世帯での同operation IDの並列再送、snapshot、越境取消拒否とbatch rollback。
 - `tests/integration/api/payment-household-http.test.ts`: 実SQLを使うHTTP WorkerとMSWで、振込のセッション検証・任意所属指定の無効性・越境拒否を共通に検証。
 - 最終0012の保持・rollback・再適用、exportを別の隔離D1へ復元する検証を維持する。現在のAPIは0013を必要とするため、歴史DBの専用cloneだけを正規migrationで更新して共有関数の世帯境界を検証し、元DBのschema・全保存値が変わらないことを確認する。クライアントはA→B同月、遅延応答、旧pendingと同operation IDの所有者違いを検証済み。

@@ -20,7 +20,6 @@ try {
   const a = { householdId: (await db.prepare("SELECT id FROM households WHERE legacy_auth_key='legacy'").first()).id, person: null, authMethod: 'password' }
   const b = { householdId: 'B', person: 'wife', authMethod: 'passkey' }
   await db.prepare("INSERT INTO households(id,created_at) VALUES('B','now')").run()
-  await db.prepare("INSERT INTO ai_diagnosis_source_revision(household_id,id,revision,updated_at) VALUES('B',1,0,'now')").run()
   const runtime = { now: () => new Date('2026-09-05T00:00:00Z'), randomUUID: () => crypto.randomUUID() }
   for (const context of [a, b]) {
     await db.prepare("INSERT INTO incomes(household_id,id,month,label,amount,person,created_at,updated_at) VALUES(?,?,'202609','給与',1000,'husband','now','now')").bind(context.householdId, context.householdId + '-income').run()

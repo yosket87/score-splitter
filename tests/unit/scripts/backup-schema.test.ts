@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { BACKUP_MIGRATIONS, normalizeSchemaObjects, normalizeSchemaSql, resolveBackupSchema, validateCanonicalSchemaObjects, verifyForeignKeyCheck, verifyMatchingSchemaObjects } from '../../../scripts/backup-schema.mjs'
+import { BACKUP_MIGRATIONS, expectedTablesForStage, normalizeSchemaObjects, normalizeSchemaSql, resolveBackupSchema, validateCanonicalSchemaObjects, verifyForeignKeyCheck, verifyMatchingSchemaObjects } from '../../../scripts/backup-schema.mjs'
 import { normalizeLocalCounts, verifyMatchingCounts } from '../../../scripts/backup-production-d1.mjs'
 
 const names = BACKUP_MIGRATIONS.map((migration) => migration.name)
-const tables = (stage: number) => BACKUP_MIGRATIONS.slice(0, stage).flatMap((migration) => migration.tables)
+const tables = (stage: number) => expectedTablesForStage(stage)
 const schema = (stage: number) => resolveBackupSchema(tables(stage), names.slice(0, stage))
 
 describe('適用migrationとバックアップ対象schema', () => {
   it.each([4, 5, 6, 7, 8, 9, 10, 11, 12, 13])('000%sまでの業務テーブルを全て検証する', (stage) => {
     expect(schema(stage)).toEqual({ stage: String(stage).padStart(4, '0'), migrations: names.slice(0, stage), tables: tables(stage).sort(), objects: [] })
+  })
+  it('0016はAI家計診断の3表を対象から外し、残存を拒否する', () => {
+    const aiTables = ['ai_diagnoses', 'ai_execution_guard', 'ai_diagnosis_source_revision']
+    expect(names[15]).toBe('0016_drop_ai_diagnosis.sql')
+    expect(schema(16).tables).toEqual(tables(15).filter(name => !aiTables.includes(name)).sort())
+    for (const table of aiTables) {
+      expect(schema(15).tables).toContain(table)
+      expect(() => resolveBackupSchema([...tables(16), table], names.slice(0, 16))).toThrow(/schema/)
+    }
   })
   it.each(['users', 'google_identities', 'household_memberships', 'oauth_login_attempts', 'google_migration_requests'])('0013の%s欠落を拒否する', table => {
     expect(() => resolveBackupSchema(tables(13).filter(name => name !== table), names.slice(0, 13))).toThrow(/schema/)

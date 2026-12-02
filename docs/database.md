@@ -55,6 +55,12 @@ householdsのlegacy_auth_disabled_atがNULLの間は旧方式を維持する。�
 
 DDLの追加は空DBから再現可能にし、2名の実利用確認をmigrationの実行条件にしない。新schemaの登録・非空復元・表再構築の途中失敗検証を同じ段階で追加する。[認証ADR](adr/0002-google-authentication.md)、[段階リリース手順](google-auth-release-runbook.md)
 
+## AI家計診断の廃止（0016）
+
+AI家計診断の廃止に伴い、`ai_diagnoses`・`ai_execution_guard`・`ai_diagnosis_source_revision` の3表と、明細3表の更新ごとにAI用revisionを加算していた `increment_ai_revision_after_*` トリガー9本、AI3表の世帯・guard解放トリガー、`expenses` の `ai_category`・`ai_category_source`・`ai_categorized_at` 列を削除する。明細の値と振込revisionのトリガーは変更しない。0009〜0013の節にあるAI3表の記述は当時の段階の説明として残す。
+
+AI列を参照しない版のアプリを先に公開し、本番バックアップのPASSを得てから適用する。適用順は[デプロイ手順](deployment.md)を参照。
+
 ## テーブル構造
 
 ### incomes（収入テーブル）
@@ -79,56 +85,8 @@ DDLの追加は空DBから再現可能にし、2名の実利用確認をmigratio
 | amount | INTEGER | 金額（負の値） |
 | person | TEXT | 担当者（'husband' / 'wife'） |
 | is_carryover | INTEGER | 繰越扱いフラグ（0/1） |
-| ai_category | TEXT NULL | 固定14候補のAI内部カテゴリ |
-| ai_category_source | TEXT NULL | 分類元。MVPでは `ai` のみ |
-| ai_categorized_at | TEXT NULL | 分類日時（ISO文字列） |
 | created_at | TEXT | 作成日時（ISO文字列） |
 | updated_at | TEXT | 更新日時（ISO文字列） |
-
-AIカテゴリ3列は診断専用の内部情報であり、通常のExpense API・型・画面へは露出しません。支出ラベルを変更した場合だけ3列を同一UPDATE内でNULLへ戻します。金額、担当者、繰越フラグだけの変更では分類を保持します。
-
-### ai_diagnoses（AI家計診断テーブル）
-
-世帯＋月ごとの最新診断と実行leaseを保持します。履歴は保存せず、同じ世帯の月単位でupsertします。
-
-| カラム | 型 | 説明 |
-|-------|---|------|
-| id | TEXT | 主キー（Workerで生成） |
-| month | TEXT | 診断対象月（YYYYMM）。household_idと組み合わせて一意 |
-| result_json | TEXT NULL | 検証済み4ブロック診断。leaseのみの行はNULL |
-| input_hash | TEXT NULL | 対象4か月の診断入力指紋 |
-| analysis_version | TEXT NULL | 集計・プロンプト契約のバージョン |
-| run_token | TEXT NULL | 実行所有者を示す一時トークン |
-| run_expires_at | TEXT NULL | lease有効期限 |
-| created_at | TEXT | 作成日時（ISO文字列） |
-| updated_at | TEXT | 最終更新日時（ISO文字列） |
-
-診断開始時はD1の条件付きUPDATEで3分間のleaseを取得します。保存・解放は取得時と同じ`run_token`に限定し、期限切れ・別runの書き込みを409で拒否します。分類保存も対象月と世帯全体guardのtoken・期限を同一SQL内で確認し、`id + expectedLabel + ai_category IS NULL`のcompare-and-setが全件成立する場合だけ更新します。`input_hash`または`analysis_version`が現在値と異なる場合も保存結果は削除せず、期限切れとして明示的な再診断を促します。
-
-診断context APIは担当者を除外し、収入は月別合計に必要な金額だけを扱います。AI内部カテゴリ、担当者、収入ラベル、認証情報、レコードIDは通常APIまたはOpenAIの診断文payloadへ露出しません。
-
-### ai_execution_guard（AI診断の世帯全体guard）
-
-世帯ごとに1行を持ち、異なる月を含むAI診断の同時実行と利用回数を管理します。
-
-| カラム | 型 | 説明 |
-|-------|---|------|
-| household_id | TEXT | 世帯主キー・householdsへの外部キー |
-| id | INTEGER | 旧値を保持する互換列。常に1、主キーではない |
-| run_token | TEXT NULL | 現在の世帯全体実行所有者 |
-| run_expires_at | TEXT NULL | 世帯全体leaseの有効期限 |
-| last_started_at | TEXT NULL | 直近の診断開始日時 |
-| usage_date | TEXT | UTC基準の利用日（YYYY-MM-DD） |
-| daily_count | INTEGER | 利用日の開始回数 |
-| updated_at | TEXT | 最終更新日時（ISO文字列） |
-
-月leaseと世帯全体guardはD1 `batch()`のtransactionでまとめて条件付き取得します。同時実行は1件、cooldownは5秒、UTC日次上限は20回です。busyは409、cooldownまたは日次上限は`Retry-After`付き429を返します。診断保存または所有tokenによるlease解放で`ai_diagnoses.run_token`をNULLへ更新すると、triggerが同じ世帯・tokenのguardだけを解放します。
-
-### ai_diagnosis_source_revision（診断入力revision）
-
-世帯ごとの主キー`household_id`と単調増加revision（旧`id = 1`は互換列として保持）で、診断生成中に家計データが更新されていないことを最終保存時に検証します。context取得では収入・支出・繰越とrevisionを同じD1 `batch()` snapshotで読み、保存UPDATEの同一statementに期待revisionを含めます。不一致は専用409となり、古い結果はfreshとして保存しません。
-
-revisionは収入の`month/amount`、支出の`month/label/amount/is_carryover`、繰越の`month/amount/is_cleared`の更新と、3テーブルのinsert/deleteで増加します。担当者、収入・繰越の表示label、AI内部カテゴリだけの更新では増加しません。
 
 ### carryovers（繰越テーブル）
 
@@ -241,7 +199,7 @@ D1マイグレーションは `cloudflare/worker/migrations/` に配置してい
 
 支払は夫→妻が正、妻→夫が負。支払日はYYYY-MM-DD、処理日時はUTC。訂正は取消と置換支払を同一batchで保存し、元行を削除しない。履歴のUPDATE/DELETEはトリガーで拒否する。
 
-3明細テーブルのINSERT/UPDATE/DELETEはAFTERトリガーで対象世帯・月のrevisionを加算する。明細の編集は禁止しない。分類だけのAI更新はsnapshot対象外のためrevisionを変えない。振込操作は同一読取batchで作った見積りを、操作INSERT時のrevisionトリガーと単一書込batchで検証する。編集が先なら再確認、記録が先なら編集後の差額へ反映する。
+3明細テーブルのINSERT/UPDATE/DELETEはAFTERトリガーで対象世帯・月のrevisionを加算する。明細の編集は禁止しない。振込操作は同一読取batchで作った見積りを、操作INSERT時のrevisionトリガーと単一書込batchで検証する。編集が先なら再確認、記録が先なら編集後の差額へ反映する。
 
 コピーは明細だけを対象とし、振込状態・履歴を次月へ引き継がない。支払正味合計はBigIntで計算し、最終値の安全整数を検証する。
 

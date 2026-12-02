@@ -79,6 +79,16 @@ npx wrangler secret put APP_PASSWORD_HASH_BASE64 --env dev
 
 開発環境の全項目に合格してから、明示承認を得てproductionへ進み、productionでも同じchecklistを実施する。
 
+### 0016（AI家計診断の表・列の削除）の適用順
+
+0016は他のmigrationと逆に、アプリを先に公開してから適用する。AI分類列を参照する旧版（0016より前の版）が動いている間に適用すると、支出の編集が列不足で失敗するため。
+
+1. 0016を含む版のアプリを開発・本番へ公開する。この版はAI表・AI列を参照しないため、0016の適用前後どちらのスキーマでも動く。
+2. 開発D1へ `npm run migrate:dev` で0016を適用し、pending 0件と上記smoke checklistを確認する。
+3. 本番は「本番バックアップとPRゲート」に従ってバックアップ・実体検証のPASSを得てから0016を適用し、pending 0件と通常の支出更新を確認する。削除したAI診断結果と分類はバックアップにだけ残る。
+
+0016の適用後は、切り戻し先を0016を含む版以降のVersionに限る。それより前のroot Version（`npx wrangler rollback`）や、PR2以降のコードで再デプロイしていない旧API Worker `score-splitter-api` は、支出の更新でAI分類列を参照して失敗するため使わない。それより前の版へ戻す必要がある場合は、適用前に取得したバックアップからD1をrestoreしてから戻す。
+
 ### AI家計診断の廃止後の後片付け
 
 AI家計診断（OpenAI連携）は廃止した。アプリ公開後、権限を持つ運用担当者が次を行う。
@@ -112,6 +122,8 @@ PASS manifestはschemaVersion 4で、適用済みmigration名・照合対象表�
 npm run verify:d1:production-backup -- ~/Documents/Backups/score-splitter/d1/<UTC日時>/manifest.json
 ```
 
+Wranglerを更新するPRでは、`scripts/backup-production-d1.mjs` の `EXPECTED_WRANGLER_VERSION` も同じPRで更新する。片方だけ更新するとユニットテストが失敗する。更新後は本番バックアップを1回取得し、D1のJSON出力の契約が変わっていないことを確認する。
+
 バックアップ処理のローカルD1互換性は `npm run test:d1:backup` で検証する。隔離したMiniflare D1から実際にexportし、全15表の定義・保存値・振込履歴の更新削除禁止を復元後に照合する。リモートD1や本番設定は使用しない。通常Unitとは独立した `Backup D1 consistency` Jobが関連差分・nightlyで実行し、`npm run test:coverage:backup` でバックアップモジュール自体も80%以上のカバレッジを要求する。実行にはNode.js 22.23.4以上と `sqlite3` CLIが必要。
 
 本番PRは最初からDraftで作成し、Preview確認とバックアップscriptのPASS、ユーザーの明示承認が揃うまでReady for reviewへの変更・merge・本番デプロイを禁止する。Time Travel restoreは自動実行せず、データ破損時にユーザーが明示承認した場合だけ実施する。
@@ -133,7 +145,7 @@ npm run verify:d1:production-backup -- ~/Documents/Backups/score-splitter/d1/<UT
 
 1. 最新mainから改名用ブランチを作成し、root `name`、現行資料、テストfixtureを変更する。本番名・両Custom Domain、本番／開発D1分離の設定テスト、middleware・バックアップ回帰テスト、lint、typecheck、CIを通す。本番と開発のOpenNext build・Wrangler dry-runは環境ごとに順番に行い、生成物のWorker名・D1 UUID・routesを照合する。
 2. コードレビュー後にDraft PRを作成する。Git連携で生成された実PR Previewが開発D1 `51457bd5-8e0e-4645-ad34-86634285af2c` を使うこと、未認証時のログイン保護、パスワードログインと主要画面を確認する。
-3. **PR HEADで新規バックアップを取得し、復元検証をPASSにする。** 対象コマンドは以下。スクリプトが要求するWranglerは `4.107.0` で、JSON出力を抑制する `WRANGLER_LOG=error` は設定しない。保存先は承認済みの `/Users/aa00037-tanaka/Documents/Backups/score-splitter/d1/` とし、SQL・Secret・認証情報をGitやPRに載せない。
+3. **PR HEADで新規バックアップを取得し、復元検証をPASSにする。** 対象コマンドは以下。スクリプトが要求するWranglerは `package-lock.json` でinstallされる版と同じ（`EXPECTED_WRANGLER_VERSION`、現在 `4.151.3`）で、JSON出力を抑制する `WRANGLER_LOG=error` は設定しない。保存先は承認済みの `/Users/aa00037-tanaka/Documents/Backups/score-splitter/d1/` とし、SQL・Secret・認証情報をGitやPRに載せない。
 
 ```bash
 CLOUDFLARE_ACCOUNT_ID=3d344e1896b7e38a3c7a090ce869eb9d npm run backup:d1:production -- --confirm-production-d1 7f8d3531-a833-4474-84d5-cee3ac98ee96
@@ -200,7 +212,7 @@ npx wrangler secret put CLOUDFLARE_WORKER_API_TOKEN
 npx wrangler deploy --config cloudflare/worker/wrangler.jsonc
 ```
 
-旧API経路を使う旧root Versionへ戻した後だけ、rootのrollback-only変数 `CLOUDFLARE_WORKER_API_URL=https://api.yamawake.app` とBearer secretが有効になる。復旧後はroot Workerを最新Versionへ戻し、旧APIの再デプロイ・secret変更が必要だった場合は履歴へ記録する。D1 restoreは別操作であり、自動で行わない。
+0016適用後の制約（「0016（AI家計診断の表・列の削除）の適用順」）に従い、0016を含む版より前へは戻さない。旧API経路を使う旧root Versionへ戻した後だけ、rootのrollback-only変数 `CLOUDFLARE_WORKER_API_URL=https://api.yamawake.app` とBearer secretが有効になる。復旧後はroot Workerを最新Versionへ戻し、旧APIの再デプロイ・secret変更が必要だった場合は履歴へ記録する。D1 restoreは別操作であり、自動で行わない。
 
 ## ドメイン変更時のパスキー再登録
 

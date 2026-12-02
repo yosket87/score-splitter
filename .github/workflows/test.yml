@@ -12,13 +12,11 @@ concurrency:
 
 jobs:
   checks:
-    name: ${{ matrix.check }}
-    strategy:
-      fail-fast: false
-      matrix:
-        check: [lint, typecheck, test:coverage, build]
+    # npm ciの重複を避けるため1ジョブで順に実行する。
+    # 途中の失敗で後続を止めず、すべての結果を1回の実行で確認できるようにする
+    name: lint / typecheck / test / build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -30,5 +28,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run ${{ matrix.check }}
-        run: npm run "${{ matrix.check }}"
+      - name: Lint
+        id: lint
+        run: npm run lint
+
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.lint.conclusion != 'skipped' }}
+        run: npm run typecheck
+
+      - name: Test with coverage
+        if: ${{ !cancelled() && steps.lint.conclusion != 'skipped' }}
+        run: npm run test:coverage
+
+      - name: Build
+        if: ${{ !cancelled() && steps.lint.conclusion != 'skipped' }}
+        run: npm run build

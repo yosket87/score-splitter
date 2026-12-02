@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [payment, records, ai-payment, household-migrations, identity-migrations, auth]
+        suite: [payment, records, payment-household, household-migrations, identity-migrations, auth]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

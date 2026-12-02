@@ -126,15 +126,6 @@ Server Actions の動作をテストします。
 - 金額付きコピー
 - 項目名のみコピー
 
-### AI家計診断テスト
-
-- 異なる月を含む世帯全体の同時実行1件、5秒cooldown、UTC日次20回
-- 409/429と`Retry-After`、モックresetによるguard分離
-- 分類入力100/101種類、安定順、超過`other`、provider/OpenAI request上限
-- 月lease・世帯全体guardのtoken/期限fencingと既分類を上書きしないcompare-and-set
-- 分類保存後に再取得したD1 contextと診断入力指紋の一致
-- WorkerとMSWのrequest/status/body契約一致
-
 ## E2Eテスト
 
 Playwrightによるブラウザテスト。
@@ -217,8 +208,8 @@ Firebase専用JobはChromiumを使用し、通常のE2E Jobが3ブラウザを�
 - `npm run test:d1:household-migrations`: 一時設定とローカルWrangler D1で、0010/0011の途中失敗によるデータ・DDL・trigger・適用台帳のrollback、正規SQL再適用、immutable/FK保護を確認。0011は4故障点と旧NULL追記の最終補完も検証。remoteへ接続しない。
 - 実D1検証は通常Unitから独立。Node 22のSQLite標準モジュールがExperimentalWarningを出す場合がある。失敗を無視する設定は使わない。
 - `npm run test:d1:records`: 同額同キーの繰越共存、コピー元競合、繰越集合変更、skip/replaceとrevisionを含むrollback。
-- `npm run test:d1:ai-payment`: 同月2世帯のAI lease/quota/revision、分類所有権、同operation IDの並列再送、snapshot、越境取消拒否とbatch rollback。
-- `tests/integration/api/ai-payment-household-http.test.ts`: 実SQLを使うHTTP WorkerとMSWで、セッション検証・任意所属指定の無効性・越境拒否を共通に検証。
+- `npm run test:d1:payment-household`: 同月2世帯での同operation IDの並列再送、snapshot、越境取消拒否とbatch rollback。
+- `tests/integration/api/payment-household-http.test.ts`: 実SQLを使うHTTP WorkerとMSWで、振込のセッション検証・任意所属指定の無効性・越境拒否を共通に検証。
 - 最終0012の保持・rollback・再適用、exportを別の隔離D1へ復元する検証を維持する。現在のAPIは0013を必要とするため、歴史DBの専用cloneだけを正規migrationで更新して共有関数の世帯境界を検証し、元DBのschema・全保存値が変わらないことを確認する。クライアントはA→B同月、遅延応答、旧pendingと同operation IDの所有者違いを検証済み。
 - CIはlint/typecheck/coverage/buildを独立Job、実D1の各スクリプトを別matrixへ分離。段階PRでもtest/E2Eを起動し、関連変更とnightlyでD1を検証する。Worker共有関数をcoverageへ含め、80%閾値を維持する。[段階別の実行結果](household-verification.md)を参照する。
 

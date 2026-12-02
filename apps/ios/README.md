@@ -70,7 +70,7 @@ xcodebuild -project apps/ios/ScoreSplitter.xcodeproj -scheme ScoreSplitter \
 
 月一覧（年間収支・グラフ・未記録月）、月詳細（精算・夫婦別内訳・月収支・お小遣い・推移）、収入/支出/繰越の追加編集削除とフラグ変更、アカウント画面（Googleの画像・名前・メール、外観・担当者・ログアウト）を実装しています。
 
-CSV出力、月コピー、AI診断、振込記録、世帯管理・providerの連携管理、パスキー/旧パスワード認証はiOS未対応です。これらはWeb版を利用してください。
+CSV出力、月コピー、振込記録、世帯管理・providerの連携管理、パスキー/旧パスワード認証はiOS未対応です。これらはWeb版を利用してください。
 
 公式手順: [Firebase SPM](https://firebase.google.com/docs/ios/installation-methods)、[Googleログイン](https://firebase.google.com/docs/auth/ios/google-signin)、[Appleログイン](https://firebase.google.com/docs/auth/ios/apple)。
 

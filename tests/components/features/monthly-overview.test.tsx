@@ -25,24 +25,6 @@ vi.mock('@/features/export-csv', () => ({
   ExportCsvButton: () => <button type="button">CSV出力</button>,
 }))
 
-vi.mock('@/features/ai-diagnosis', () => ({
-  AiDiagnosisDialog: ({
-    month,
-    hasActualExpenses,
-  }: {
-    month: string
-    hasActualExpenses: boolean
-  }) => (
-    <button
-      type="button"
-      data-month={month}
-      data-has-actual-expenses={String(hasActualExpenses)}
-    >
-      AIで今月を振り返る
-    </button>
-  ),
-}))
-
 const incomes: Income[] = [
   {
     id: 'income-1',
@@ -241,48 +223,17 @@ describe('MonthlyOverview', () => {
     )
   })
 
-  it('コピー・CSVの順を保ってAI診断を同じアクション群へ配置する', () => {
+  it('コピー・CSVの順でアクションを配置し、AI振り返りの起点は表示しない', () => {
     renderOverview()
 
     const copy = screen.getByRole('button', { name: '前月からコピー' })
     const csv = screen.getByRole('button', { name: 'CSV出力' })
-    const ai = screen.getByRole('button', { name: 'AIで今月を振り返る' })
 
     expect(copy.compareDocumentPosition(csv)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     )
-    expect(csv.compareDocumentPosition(ai)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
-    )
-    expect(ai).toHaveAttribute('data-month', '202604')
-    expect(ai).toHaveAttribute('data-has-actual-expenses', 'true')
-  })
-
-  it('繰越支出だけの月はAI診断へ実支出なしを渡す', () => {
-    renderOverview({
-      incomes,
-      expenses: [{ ...expenses[0], isCarryover: true }],
-      carryovers: [],
-    })
-
     expect(
-      screen.getByRole('button', { name: 'AIで今月を振り返る' })
-    ).toHaveAttribute('data-has-actual-expenses', 'false')
-  })
-
-  it('AIプロバイダーが利用できない場合は診断起点を表示しない', () => {
-    render(
-      <MonthlyOverview householdId="A"
-        year={2026}
-        month={4}
-        summary={{ incomes, expenses, carryovers: [] }}
-        summaries={summaries}
-        aiDiagnosisAvailable={false}
-      />
-    )
-
-    expect(
-      screen.queryByRole('button', { name: 'AIで今月を振り返る' })
+      screen.queryByRole('button', { name: /AIで今月を振り返る/ })
     ).not.toBeInTheDocument()
   })
 })

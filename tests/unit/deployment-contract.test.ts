@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-describe('AI診断deployment gate', () => {
+describe('deployment gate', () => {
   it('remote migration成功後だけAPI Workerをdeployする', () => {
     const packageJson = JSON.parse(readFileSync('package.json', 'utf8')) as {
       scripts: Record<string, string>
@@ -26,12 +26,12 @@ describe('AI診断deployment gate', () => {
   it('runbookにdevとproduction双方のpending・secret・smoke確認を固定する', () => {
     const runbook = readFileSync('docs/deployment.md', 'utf8')
 
-    expect(runbook).toContain('OPENAI_API_KEY')
+    expect(runbook).toContain('npx wrangler secret delete OPENAI_API_KEY --env dev')
+    expect(runbook).not.toContain('secret put OPENAI_API_KEY')
     expect(runbook).toContain('pending 0件')
     expect(runbook).toContain('score-splitter-dev')
     expect(runbook).toContain('バックアップ・実体検証')
     expect(runbook).toContain('production')
     expect(runbook).toContain('通常の支出更新')
-    expect(runbook).toContain('AI診断')
   })
 })

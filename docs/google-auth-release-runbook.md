@@ -11,7 +11,7 @@
 - 当該本番VersionのDB: `7f8d3531-a833-4474-84d5-cee3ac98ee96`。API公開先やSecretの変更は実施していない。
 - 開発Worker: `score-splitter-dev`、開始時100%稼働Version: `802f6823-5a2e-4771-9d86-4e8baac47ac3`。
 - 開発用設定のDB: `51457bd5-8e0e-4645-ad34-86634285af2c`。配備時は設定ファイルだけでなくVersionのbindingも照合する。
-- 開発Secretの名前: `APP_PASSWORD_HASH_BASE64`、`OPENAI_API_KEY`。Google用Secretはまだ設定されていない。
+- 開発Secretの名前: `APP_PASSWORD_HASH_BASE64`。Google用Secretはまだ設定されていない。
 - ベースライン: Unit/Integration 110ファイル・1,311テスト成功。
 
 これらは開始時の記録であり、切替時の現況の代用にはしない。
@@ -58,7 +58,7 @@ OIDCライブラリを使う純粋な検証境界を追加する。実WebCrypto�
 
 - Googleログイン、本人確認前の申請画面、対象主体への一度きりの許可、再ログイン後の同じ世帯の表示。
 - 未許可のGoogle主体・別主体の許可・失効した所属・偽造callbackを拒否。
-- 家計の一覧、CSV、コピー、AI、Googleでの振込記録と旧履歴表示。
+- 家計の一覧、CSV、コピー、Googleでの振込記録と旧履歴表示。
 - 全端末ログアウト後は本人だけが再ログインを要求され、パートナーは継続利用できる。
 - キャンセル、タイムアウト、通信障害、空の月、スマートフォン表示。
 

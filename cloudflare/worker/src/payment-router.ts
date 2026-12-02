@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { WorkerRouteContext } from './ai-diagnosis-router'
+import type { WorkerRouteContext } from './route-context'
 import { HttpError, json, readJson } from './http'
 import { parseMonth } from './validation'
 import { getSession } from './sessions'

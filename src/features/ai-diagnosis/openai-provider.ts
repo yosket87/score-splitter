@@ -13,6 +13,7 @@ import {
 } from './domain'
 import { AI_DIAGNOSIS_MAX_CLASSIFICATION_LABELS } from './limits'
 import { StructuredOutputError } from './diagnostics'
+import type { AiBudgetHooks, AiUsage } from '../../../cloudflare/worker/src/ai-budget'
 
 const DEFAULT_MODEL = 'gpt-5-mini'
 const REQUEST_TIMEOUT_MS = 30_000
@@ -49,6 +50,7 @@ function toNarrativeItems(group: Record<string, string | null>): AiNarrativeResu
 type StructuredResponse = {
   output_parsed: unknown
   output: unknown[]
+  usage?: AiUsage
 }
 
 type StructuredResponsesClient = {
@@ -62,12 +64,14 @@ type OpenAiClientFactory = (options: ClientOptions) => {
 type StructuredRequest = {
   model: string
   store: false
+  max_output_tokens: number
   input: Array<{ role: 'developer' | 'user'; content: string }>
   text: { format: ReturnType<typeof zodTextFormat> }
 }
 
 export type CreateOpenAiDiagnosisProviderOptions = {
   apiKey: string
+  budget?: AiBudgetHooks
   classificationModel?: string
   diagnosisModel?: string
   responses?: StructuredResponsesClient
@@ -85,6 +89,7 @@ export function createOpenAiDiagnosisProvider(options: CreateOpenAiDiagnosisProv
       const request: StructuredRequest = {
         model: options.classificationModel ?? DEFAULT_MODEL,
         store: false,
+        max_output_tokens: 4096,
         input: [
           {
             role: 'developer',
@@ -100,7 +105,7 @@ export function createOpenAiDiagnosisProvider(options: CreateOpenAiDiagnosisProv
         const assignments = classificationResultSchema.parse(response.output_parsed).assignments
         assertClassificationCoverage(uniqueLabels, assignments)
         return assignments
-      }, { timeout: REQUEST_TIMEOUT_MS })
+      }, { timeout: REQUEST_TIMEOUT_MS, budget: options.budget, operation: 'classify' })
     },
 
     async generateNarrative(input: NarrativeInput): Promise<AiNarrativeResult> {
@@ -109,6 +114,7 @@ export function createOpenAiDiagnosisProvider(options: CreateOpenAiDiagnosisProv
       const request: StructuredRequest = {
         model: options.diagnosisModel ?? DEFAULT_MODEL,
         store: false,
+        max_output_tokens: 4096,
         input: [
           {
             role: 'developer',
@@ -136,7 +142,7 @@ export function createOpenAiDiagnosisProvider(options: CreateOpenAiDiagnosisProv
         }
         assertNarrativeSafety(input, narrative)
         return narrative
-      }, { retryInstruction: getNarrativeRetryInstruction })
+      }, { retryInstruction: getNarrativeRetryInstruction, budget: options.budget, operation: 'narrative' })
     },
   }
 }
@@ -239,13 +245,21 @@ async function parseWithSingleRetry<T>(
   responses: StructuredResponsesClient,
   request: StructuredRequest,
   validate: (response: StructuredResponse) => T,
-  options?: { timeout?: number; retryInstruction?: (error: unknown) => string },
+  options?: { timeout?: number; retryInstruction?: (error: unknown) => string; budget?: AiBudgetHooks; operation?: 'classify' | 'narrative' },
 ): Promise<T> {
   let nextRequest = request
   const requestOptions = options?.timeout === undefined ? undefined : { timeout: options.timeout }
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      return validate(await responses.parse(nextRequest, requestOptions))
+      // UTF-8バイト数はテキストtokenの保守的上限。schema・メッセージ枠分も予約する。
+      const inputTokens = new TextEncoder().encode(JSON.stringify(nextRequest)).length + 4096
+      const reservation = await options?.budget?.reserve({
+        model: nextRequest.model, inputTokens, outputTokens: nextRequest.max_output_tokens,
+        operation: options.operation ?? 'narrative',
+      })
+      const response = await responses.parse(nextRequest, requestOptions)
+      if (reservation !== undefined) await options?.budget?.settle(reservation, response.usage)
+      return validate(response)
     } catch (error) {
       if (attempt === 1 || !isStructuredOutputError(error)) throw error
       const instruction = options?.retryInstruction?.(error)

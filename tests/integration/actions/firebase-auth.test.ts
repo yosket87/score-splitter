@@ -52,10 +52,10 @@ describe('Firebase認証Action', () => {
     try {
       mocks.verify.mockRejectedValueOnce(new Error('external SECRET'))
       await exchangeFirebaseSession('token-SECRET', 'login')
-      expect(log).toHaveBeenLastCalledWith('Firebaseセッション交換失敗', { stage: 'verification' })
+      expect(log).toHaveBeenLastCalledWith('Firebaseセッション交換失敗', { stage: 'verification', requestId: expect.stringMatching(/^[a-f0-9-]{36}$/) })
       mocks.complete.mockRejectedValueOnce(new Error('database SECRET'))
       await exchangeFirebaseSession('token-SECRET', 'login')
-      expect(log).toHaveBeenLastCalledWith('Firebaseセッション交換失敗', { stage: 'database' })
+      expect(log).toHaveBeenLastCalledWith('Firebaseセッション交換失敗', { stage: 'database', requestId: expect.stringMatching(/^[a-f0-9-]{36}$/) })
       expect(JSON.stringify(log.mock.calls)).not.toContain('SECRET')
     } finally { log.mockRestore() }
   })
@@ -89,6 +89,18 @@ describe('Firebase認証Action', () => {
     expect(await exchangeFirebaseSession('token', 'login')).toEqual({ ok: true, destination: '/auth/migration' })
     expect(mocks.setSession).not.toHaveBeenCalled()
     expect(mocks.cookies.set).toHaveBeenCalledWith('firebase_migration_request', expect.any(String), expect.objectContaining({ httpOnly: true, maxAge: 600 }))
+  })
+  it('参加許可者には通常sessionでなく短命の作成Cookieを発行する', async () => {
+    mocks.complete.mockResolvedValue({ kind: 'enrollment_required', ticketId: 'ticket', browserSecret: 'b'.repeat(64), expiresAt: new Date((identity.issuedAt + 600) * 1000).toISOString() })
+    expect(await exchangeFirebaseSession('token', 'login')).toEqual({ ok: true, destination: '/onboarding' })
+    expect(mocks.setSession).not.toHaveBeenCalled()
+    expect(mocks.cookies.set).toHaveBeenCalledWith('household_enrollment', expect.any(String), expect.objectContaining({ httpOnly: true, sameSite: 'strict', maxAge: 600 }))
+  })
+  it('停止中はCookieを消して専用案内へ戻す', async () => {
+    mocks.complete.mockResolvedValue({ kind: 'household_suspended' })
+    expect(await exchangeFirebaseSession('token', 'login')).toEqual({ ok: true, destination: '/login?firebase=suspended' })
+    expect(mocks.setSession).not.toHaveBeenCalled()
+    expect(mocks.cookies.delete).toHaveBeenCalledWith('household_session')
   })
   it('全端末ログアウトはDB失効成功後だけCookieを消す', async () => {
     mocks.cookies.get.mockReturnValue({ value: 'session' })

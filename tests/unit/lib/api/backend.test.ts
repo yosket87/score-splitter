@@ -95,6 +95,7 @@ describe('D1直接アクセス基盤', () => {
       })
     ).rejects.toEqual(new ApiError('内部エラーが発生しました', 500))
 
-    expect(consoleError).toHaveBeenCalledWith('D1操作中に予期しないエラーが発生しました', error)
+    expect(consoleError).toHaveBeenCalledWith('D1操作中に予期しないエラーが発生しました')
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain(error.message)
   })
 })

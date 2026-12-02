@@ -13,6 +13,7 @@ const aiDiagnosisApiMock = vi.hoisted(() => ({
   getDiagnosisContext: vi.fn(),
   getSavedDiagnosis: vi.fn(),
   acquireDiagnosisLease: vi.fn(),
+  createDiagnosisBudgetHooks: vi.fn(() => ({ reserve: vi.fn(), settle: vi.fn() })),
   saveExpenseCategories: vi.fn(),
   saveDiagnosis: vi.fn(),
   releaseDiagnosisLease: vi.fn(),

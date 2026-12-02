@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DiagnosisResult } from './diagnosis-result'
@@ -64,6 +65,7 @@ function LoadErrorState({
   return (
     <div className="space-y-4 py-3">
       <ErrorMessage>{error}</ErrorMessage>
+      <p className="text-sm text-muted-foreground">診断では家計情報をAI提供元へ送信します。<Link href="/beta" target="_blank" className="underline">送信情報とデータの取り扱い</Link></p>
       <div className="flex justify-end">
         <Button type="button" className="min-h-11" onClick={onRetry}>
           もう一度読み込む

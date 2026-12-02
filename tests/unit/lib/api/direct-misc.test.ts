@@ -58,7 +58,8 @@ describe('月次・コピー・waitlistのD1直接アクセス', () => {
     vi.mocked(listMonthlyAmounts).mockRejectedValue(error)
 
     await expect(getMonthlyAmounts(household)).rejects.toEqual(new ApiError('内部エラーが発生しました', 500))
-    expect(consoleError).toHaveBeenCalledWith('D1操作中に予期しないエラーが発生しました', error)
+    expect(consoleError).toHaveBeenCalledWith('D1操作中に予期しないエラーが発生しました')
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain(error.message)
   })
 
   it('月別金額一覧はHTTPではなくD1操作を呼ぶ', async () => {

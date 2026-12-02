@@ -10,6 +10,8 @@ export type AuthMethod = 'password' | 'passkey' | 'google' | 'firebase'
 
 interface SessionRow {
   token: string
+  access_epoch?: number
+  status?: string
   household_id: string
   person: 'husband' | 'wife' | null
   auth_method: AuthMethod
@@ -49,19 +51,19 @@ async function createLegacySession(db: D1DatabaseLike, runtime: Runtime, context
 async function readSession(db: D1DatabaseLike, token: string, now: Date = new Date()): Promise<ApiSession | null> {
   if (!/^[a-f0-9]{64}$/.test(token)) return null
   const row = await db
-    .prepare(`SELECT s.*,h.legacy_auth_disabled_at,u.active,u.session_epoch AS current_epoch,
+    .prepare(`SELECT s.*,h.*,u.active,u.session_epoch AS current_epoch,
       m.user_id AS member_user_id,m.household_id AS member_household_id,m.revoked_at,m.default_person
       FROM sessions s JOIN households h ON h.id=s.household_id
       LEFT JOIN users u ON u.id=s.user_id LEFT JOIN household_memberships m ON m.id=s.membership_id WHERE s.token=?`)
     .bind(token)
     .first<SessionRow>()
-  if (!row || !row.household_id?.trim() ||
+  if (!row || row.status==='suspended' || !row.household_id?.trim() ||
     !['password', 'passkey', 'google', 'firebase'].includes(row.auth_method) ||
     !Number.isFinite(Date.parse(row.expires_at)) || Date.parse(row.expires_at) <= now.getTime() ||
     (row.person !== null && row.person !== 'husband' && row.person !== 'wife')) {
     return null
   }
-  const base = { token: row.token, householdId: row.household_id, expiresAt: row.expires_at }
+  const base = { token: row.token, householdId: row.household_id, expiresAt: row.expires_at, ...(row.access_epoch === undefined ? {} : {accessEpoch:row.access_epoch}) }
   if (row.auth_method === 'firebase') return readFirebaseSession(db, token, now)
   if (row.auth_method === 'google') {
     if (!row.user_id || !row.membership_id || row.active !== 1 || row.revoked_at !== null ||
@@ -72,8 +74,7 @@ async function readSession(db: D1DatabaseLike, token: string, now: Date = new Da
   }
   if (row.legacy_auth_disabled_at !== null) return null
   return {
-    token: row.token,
-    householdId: row.household_id,
+    ...base,
     person: row.person,
     authMethod: row.auth_method,
     expiresAt: row.expires_at,

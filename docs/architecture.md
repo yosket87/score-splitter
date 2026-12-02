@@ -157,3 +157,7 @@ UI検証の疑似Googleはdevelopment・Node runtime・USE_MOCKSの全条件が�
 全家計経路へのcontext伝播と0011は実装済み。月・年・設定画面はサーバー由来の世帯keyで状態を分け、非同期処理は画面の寿命を確認してからstorage・toast・再取得を更新する。振込pendingは世帯＋月のsessionStorageへ保存する。旧月キーは移管・再送せず、DBから解決した既存世帯との一致をサーバーが確認した画面だけで結果照会・解消する。
 
 最終DB制約0012とローカル全体検証は完了。本番適用と旧入口停止は承認待ち。[認可設計](adr/0001-household-isolation.md)、[SQL台帳](household-data-paths.md)、[段階リリース手順](household-release-runbook.md)を参照。
+
+## 限定βの世帯作成と停止
+
+`household-enrollment.ts`は運営許可と用途限定チケットを検証し、世帯・管理者所属・同意・AI初期行・通常sessionを原子的に作成する。`household-lifecycle.ts`は監査行と同じstatementで世帯停止/再開・認可世代・session/lease失効を更新する。未所属ticketは通常認可には使わない。AIは外部呼出しの各試行前に`ai-budget.ts`で共有予算を予約する。公開条件は[限定β運用手順](invited-beta-release-runbook.md)を参照。

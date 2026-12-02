@@ -757,3 +757,32 @@ describe('家計診断プロバイダーfactory', () => {
     expect(() => createAiDiagnosisProvider()).not.toThrow()
   })
 })
+
+describe('外部AIの試行単位の予算予約', () => {
+  it('構造化出力の再試行にも別予約を取得しusageを精算する', async () => {
+    const usage = { input_tokens: 100, output_tokens: 10 }
+    const responses = { parse: vi.fn()
+      .mockResolvedValueOnce({ output_parsed: { assignments: [] }, output: [], usage })
+      .mockResolvedValueOnce({ output_parsed: { assignments: [{ label: '食材', category: 'groceries' }] }, output: [], usage }) }
+    const budget = { reserve: vi.fn().mockResolvedValueOnce('first').mockResolvedValueOnce('second'), settle: vi.fn() }
+    await createOpenAiDiagnosisProvider({ apiKey: 'test', responses, budget }).classifyLabels(['食材'])
+    expect(budget.reserve).toHaveBeenCalledTimes(2)
+    expect(budget.reserve).toHaveBeenCalledWith(expect.objectContaining({ operation: 'classify', outputTokens: 4096 }))
+    expect(budget.settle).toHaveBeenNthCalledWith(1, 'first', usage)
+    expect(budget.settle).toHaveBeenNthCalledWith(2, 'second', usage)
+    expect(responses.parse).toHaveBeenCalledWith(expect.objectContaining({ max_output_tokens: 4096 }), { timeout: 30000 })
+  })
+  it('予算拒否は外部APIを呼ばず、再試行しない', async () => {
+    const responses = { parse: vi.fn() }
+    const budget = { reserve: vi.fn().mockRejectedValue(new Error('予算不足')), settle: vi.fn() }
+    await expect(createOpenAiDiagnosisProvider({ apiKey: 'test', responses, budget }).classifyLabels(['食材'])).rejects.toThrow('予算不足')
+    expect(responses.parse).not.toHaveBeenCalled()
+    expect(budget.reserve).toHaveBeenCalledTimes(1)
+  })
+  it('timeoutでは精算せず予約を残す', async () => {
+    const responses = { parse: vi.fn().mockRejectedValue(new Error('timeout')) }
+    const budget = { reserve: vi.fn().mockResolvedValue('first'), settle: vi.fn() }
+    await expect(createOpenAiDiagnosisProvider({ apiKey: 'test', responses, budget }).classifyLabels(['食材'])).rejects.toThrow()
+    expect(budget.settle).not.toHaveBeenCalled()
+  })
+})

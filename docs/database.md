@@ -248,3 +248,9 @@ D1マイグレーションは `cloudflare/worker/migrations/` に配置してい
 ### D1 remoteのトリガー構文
 
 トリガー内のCASE式は`SELECT (CASE ... END);`のように括弧で囲む。0013ではローカルD1で成功した括弧なしCASEがremote適用時に`incomplete input`となり、括弧化で解消した。完成したトリガー定義への構文検査をidentity migration suiteで実行する。[Cloudflareの既知事例](https://github.com/cloudflare/workers-sdk/issues/4727)
+
+## 限定β・AI予算の互換追加（0016・0017）
+
+0016はhouseholdsのstatus/access_epoch/beta_single_member、usersのdisplay_name、所属のrole、および`household_enrollment_permits`、`household_enrollment_tickets`、`household_beta_consents`、`household_admin_events`を追加する。有効所属は1ユーザー1件。既存世帯の人数は維持し、新規β世帯は1所属に制限する。停止中の業務書込はtriggerで拒否する。
+
+0017は`ai_budget_control`、`ai_model_prices`、`ai_household_limits`、`ai_budget_reservations`、`ai_budget_operations`を追加する。単価はnano USD/token、日次予算はUTC基準。不明な外部通信の予約は自動解放しない。0017までの業務表は32表。migrationの存在を実環境への適用済み証拠にしない。

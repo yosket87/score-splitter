@@ -14,7 +14,7 @@ export function FirebaseSessionSync({ config }: { config: FirebaseClientConfig }
   const [, startTransition] = useTransition()
   const { projectId, apiKey, authDomain, googleEnabled, appleEnabled, mock } = config
   useEffect(() => {
-    if (mock || pathname === '/login' || pathname.startsWith('/auth/') || pathname === '/lp') {
+    if (mock || pathname === '/login' || pathname.startsWith('/auth/') || pathname === '/lp' || pathname === '/onboarding' || pathname === '/beta') {
       successfulToken.current = null
       return
     }
@@ -36,6 +36,11 @@ export function FirebaseSessionSync({ config }: { config: FirebaseClientConfig }
           if (disposed || successfulToken.current === token) return
           const result = await exchangeFirebaseSession(token, 'refresh')
           if (disposed) return
+          if (result.ok && result.destination === '/login?firebase=suspended') {
+            await signOut(auth)
+            router.replace(result.destination)
+            return
+          }
           if (result.ok) successfulToken.current = token
           if (!result.ok) {
             if (result.reason === 'reauthenticate') {

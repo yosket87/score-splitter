@@ -221,3 +221,9 @@ Firebase専用JobはChromiumを使用し、通常のE2E Jobが3ブラウザを�
 - `tests/integration/api/ai-payment-household-http.test.ts`: 実SQLを使うHTTP WorkerとMSWで、セッション検証・任意所属指定の無効性・越境拒否を共通に検証。
 - 最終0012の保持・rollback後の0011動作・再適用に加え、exportを別の隔離D1へ復元して実共有関数の世帯境界を検証する。クライアントはA→B同月、遅延応答、旧pendingと同operation IDの所有者違いを検証済み。
 - CIはlint/typecheck/coverage/buildを独立Job、実D1 4スクリプトを別matrixへ分離。段階PRでもtest/E2Eを起動し、関連変更とnightlyでD1を検証する。Worker共有関数をcoverageへ含め、80%閾値を維持する。[段階別の実行結果](household-verification.md)を参照する。
+
+## 許可制β
+
+`npm run test:d1:beta`は毎回独立したworkerd/D1で2世帯作成、許可消費・再送、停止/再開と他世帯の継続を検証する。通常Unitへ実D1を混ぜずFirebaseワークフローの独立Jobで実行する。`test:d1:firebase`は0017までの32表と非空のβ/予算データもexport・復元照合する。
+
+`tests/e2e/household-enrollment.spec.ts`はFirebaseモックとβ設定を指定して実行する専用ブラウザ試験。Firebaseワークフローのbeta-webで明示設定し、通常スイートのskipを検証成功として数えない。

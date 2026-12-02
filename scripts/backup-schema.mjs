@@ -32,6 +32,8 @@ export const BACKUP_MIGRATIONS = Object.freeze([
   },
   { name: '0014_add_firebase_auth.sql', tables: ['firebase_identities', 'firebase_migration_requests'] },
   { name: '0015_extend_mobile_sessions.sql', tables: [] },
+  { name: '0016_add_household_beta.sql', tables: ['household_enrollment_permits', 'household_enrollment_tickets', 'household_beta_consents', 'household_admin_events'] },
+  { name: '0017_add_ai_budget.sql', tables: ['ai_budget_control', 'ai_model_prices', 'ai_household_limits', 'ai_budget_reservations', 'ai_budget_operations'] },
 ].map((migration) => Object.freeze({ ...migration, tables: Object.freeze(migration.tables) })))
 
 // SQLite予約表と、D1が使用する既知の内部表だけを除外する。

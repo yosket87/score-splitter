@@ -9,10 +9,11 @@ import { setFirebaseSessionCookie } from '@/lib/webauthn/session'
 import { isFirebaseMockEnabled } from '@/lib/mock-mode'
 import { allowFirebaseExchange } from '@/lib/api/firebase-rate-limit'
 
-export type FirebaseExchangeResult = { ok: true; destination: '/' | '/auth/migration' | '/login?firebase=recovered' } | { ok: false; reason: 'reauthenticate' | 'retry'; error: string }
+export type FirebaseExchangeResult = { ok: true; destination: '/' | '/onboarding' | '/auth/migration' | '/login?firebase=recovered' | '/login?firebase=suspended' } | { ok: false; reason: 'reauthenticate' | 'retry'; error: string }
 const failure = { ok: false as const, reason: 'reauthenticate' as const, error: 'ログインを確認できませんでした。もう一度ログインしてください。' }
 
 export async function exchangeFirebaseSession(token: string, mode: 'login' | 'refresh'): Promise<FirebaseExchangeResult> {
+  const requestId = crypto.randomUUID()
   let stage = 'configuration'
   try {
     const config = firebaseAuthConfig()
@@ -37,8 +38,20 @@ export async function exchangeFirebaseSession(token: string, mode: 'login' | 're
     stage = 'cookie'
     if (result.kind === 'authenticated') {
       await setFirebaseSessionCookie(result.session)
+      console.info('[authentication]', {requestId, householdId:result.session.householdId, outcome:'success', operation:'firebase_exchange'})
       cookieStore.delete('firebase_migration_request')
+      cookieStore.delete('household_enrollment')
       return { ok: true, destination: '/' }
+    }
+    if (result.kind === 'enrollment_required') {
+      const maxAge = Math.floor((Date.parse(result.expiresAt) - Date.now()) / 1000)
+      if (!Number.isFinite(maxAge) || maxAge <= 0) return failure
+      cookieStore.delete('household_session')
+      cookieStore.delete('firebase_migration_request')
+      cookieStore.set('household_enrollment', JSON.stringify({ id: result.ticketId, secret: result.browserSecret }), {
+        httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/', maxAge: Math.min(maxAge, 600),
+      })
+      return { ok: true, destination: '/onboarding' }
     }
     if (result.kind === 'migration_pending') {
       const maxAge = Math.floor((Date.parse(result.expiresAt) - Date.now()) / 1000)
@@ -50,10 +63,11 @@ export async function exchangeFirebaseSession(token: string, mode: 'login' | 're
     }
     cookieStore.delete('household_session')
     cookieStore.delete('firebase_migration_request')
-    return { ok: true, destination: '/login?firebase=recovered' }
+    cookieStore.delete('household_enrollment')
+    return { ok: true, destination: result.kind === 'household_suspended' ? '/login?firebase=suspended' : '/login?firebase=recovered' }
   } catch (error) {
     // 外部エラー本文・URL・token・メールは記録しない。段階は内部の固定値だけ。
-    console.error('Firebaseセッション交換失敗', { stage, ...(error instanceof FirebaseVerificationError ? { verificationStage: error.stage } : {}) })
+    console.error('Firebaseセッション交換失敗', { requestId, stage, ...(error instanceof FirebaseVerificationError ? { verificationStage: error.stage } : {}) })
     // 通信障害やDB障害は認証の失効と区別する。Cookieは新規発行せず、既存期限の範囲だけ有効。
     return { ok: false, reason: 'retry', error: '認証を確認できませんでした。時間をおいてもう一度お試しください。' }
   }

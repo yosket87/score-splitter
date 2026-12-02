@@ -75,6 +75,7 @@ type ExecutionGuardD1Row = {
   last_started_at: string | null
   usage_date: string
   daily_count: number
+  daily_limit?: number
 }
 
 export type DiagnosisLeaseAcquireResult =
@@ -166,9 +167,10 @@ SET run_token = ?, run_expires_at = ?, last_started_at = ?, usage_date = ?,
     daily_count = CASE WHEN usage_date = ? THEN daily_count + 1 ELSE 1 END,
     updated_at = ?
 WHERE household_id = ?
+  AND EXISTS (SELECT 1 FROM households WHERE id = ? AND status='active' AND (? IS NULL OR access_epoch = ?))
   AND (run_token IS NULL OR run_expires_at < ?)
   AND (last_started_at IS NULL OR last_started_at <= ?)
-  AND (usage_date <> ? OR daily_count < ?)
+  AND (CASE WHEN usage_date = ? THEN daily_count ELSE 0 END) < COALESCE((SELECT daily_limit FROM ai_household_limits WHERE household_id = ?), ?)
   AND EXISTS (
     SELECT 1 FROM ai_diagnoses
     WHERE household_id = ? AND month = ? AND (run_token IS NULL OR run_expires_at < ?)
@@ -182,9 +184,13 @@ WHERE household_id = ?
         usageDate,
         nowIso,
         context.householdId,
+        context.householdId,
+        context.accessEpoch ?? null,
+        context.accessEpoch ?? null,
         nowIso,
         cooldownCutoff,
         usageDate,
+        context.householdId,
         AI_DIAGNOSIS_DAILY_LIMIT,
         context.householdId,
         month,
@@ -334,7 +340,8 @@ async function getLeaseRejection(
   const nowIso = now.toISOString()
   const guard = await db
     .prepare(
-      `SELECT run_token, run_expires_at, last_started_at, usage_date, daily_count
+      `SELECT run_token, run_expires_at, last_started_at, usage_date, daily_count,
+  COALESCE((SELECT daily_limit FROM ai_household_limits WHERE household_id = ai_execution_guard.household_id), 20) AS daily_limit
 FROM ai_execution_guard WHERE household_id = ?`
     )
     .bind(context.householdId)
@@ -354,7 +361,7 @@ FROM ai_execution_guard WHERE household_id = ?`
   }
 
   const usageDate = nowIso.slice(0, 10)
-  if (guard?.usage_date === usageDate && guard.daily_count >= AI_DIAGNOSIS_DAILY_LIMIT) {
+  if (guard?.usage_date === usageDate && guard.daily_count >= (guard.daily_limit ?? AI_DIAGNOSIS_DAILY_LIMIT)) {
     const nextUtcDay = new Date(`${usageDate}T00:00:00.000Z`)
     nextUtcDay.setUTCDate(nextUtcDay.getUTCDate() + 1)
     return {

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { startEnrollment } from './household-enrollment'
 import type { D1DatabaseLike, Runtime } from './d1'
 import type { VerifiedFirebaseIdentity } from '../../../src/lib/auth/firebase-token'
 import { FirebaseAuthError, firebaseAtomic, firebaseIdentitySchema, firebaseOperation, firebaseSecret } from './firebase-shared'
@@ -22,8 +23,11 @@ export function completeFirebaseLogin(db:D1DatabaseLike,runtime:Runtime,value:Ve
    const {results:memberships}=await db.prepare('SELECT id,household_id,default_person FROM household_memberships WHERE user_id=? AND revoked_at IS NULL')
     .bind(existing.user_id).all<{id:string;household_id:string;default_person:'husband'|'wife'}>()
    if(memberships.length!==1)throw new FirebaseAuthError()
-   const membership=memberships[0],session=newFirebaseSession(now.toISOString(),existing.user_id,membership.id,membership.household_id,membership.default_person,existing.session_epoch,options.client)
-   const statements=[insertFirebaseSession(db,now.toISOString(),identity,session,false,options.mode==='refresh'?options.currentToken!:null)]
+   const membership=memberships[0]
+   const household=await db.prepare('SELECT * FROM households WHERE id=?').bind(membership.household_id).first<{status?:string;access_epoch?:number}>()
+   if(household?.status==='suspended')return {kind:'household_suspended' as const}
+   const session=newFirebaseSession(now.toISOString(),existing.user_id,membership.id,membership.household_id,membership.default_person,existing.session_epoch,options.client)
+   const statements=[insertFirebaseSession(db,now.toISOString(),identity,session,false,options.mode==='refresh'?options.currentToken!:null,household?.access_epoch??0)]
    // モバイルrefreshだけ旧Bearerを同じtransactionで消費する。競合時はINSERT条件が失敗し全体を戻す。
    if(options.rotate&&options.mode==='refresh') statements.push(db.prepare('DELETE FROM sessions WHERE token=?').bind(options.currentToken!))
    await firebaseAtomic(db,statements)
@@ -32,6 +36,8 @@ export function completeFirebaseLogin(db:D1DatabaseLike,runtime:Runtime,value:Ve
   const approved=await db.prepare(`SELECT * FROM firebase_migration_requests WHERE project_id=? AND uid=? AND status='approved'
    AND julianday(expires_at)>julianday(?) AND julianday(approval_expires_at)>julianday(?)`)
    .bind(identity.projectId,identity.uid,now.toISOString(),now.toISOString()).first<FirebaseApprovalRow>()
-  return approved?consumeFirebaseApproval(db,runtime,identity,approved):createFirebaseMigrationRequest(db,runtime,identity)
+  if(approved)return consumeFirebaseApproval(db,runtime,identity,approved)
+  const enrollment=options.client==='web'&&options.mode==='login'?await startEnrollment(db,runtime,identity):null
+  return enrollment??createFirebaseMigrationRequest(db,runtime,identity)
  })
 }

@@ -34,7 +34,7 @@ export async function runD1Operation<T>(operation: () => Promise<T>): Promise<T>
       throw new ApiError(error.message, error.status)
     }
 
-    console.error('D1操作中に予期しないエラーが発生しました', error)
+    console.error('D1操作中に予期しないエラーが発生しました')
     throw new ApiError('内部エラーが発生しました', 500)
   }
 }

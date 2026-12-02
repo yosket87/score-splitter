@@ -7,14 +7,15 @@ import { EditModal } from '@/features/edit-entry'
 import { useEntryEditor } from '@/features/edit-entry/use-entry-editor'
 import { updateCarryover, deleteCarryover, toggleCarryoverCleared } from '@/app/actions/carryover'
 import { formatCurrency } from '@/lib/helpers/format'
-import type { Carryover } from '@/types'
+import type { Carryover, Person } from '@/types'
 
 interface CarryoverSectionProps {
   carryovers: Carryover[]
   month: string
+  defaultPerson?: Person
 }
 
-export function CarryoverSection({ carryovers, month }: CarryoverSectionProps) {
+export function CarryoverSection({ carryovers, month, defaultPerson }: CarryoverSectionProps) {
   const editor = useEntryEditor(carryovers)
   const clearedCarryovers = carryovers.filter((c) => c.isCleared)
   const total = carryovers.reduce((sum, c) => sum + Math.abs(c.amount), 0)
@@ -29,7 +30,7 @@ export function CarryoverSection({ carryovers, month }: CarryoverSectionProps) {
         meta={`合計 ${formatCurrency(total)}${clearedCarryovers.length > 0 ? ` / 清算済み ${clearedCarryovers.length}件` : ''}`}
         isEmpty={carryovers.length === 0}
         emptyLabel="繰越がありません"
-        addSlot={<AddEntryModal type="carryover" month={month} />}
+        addSlot={<AddEntryModal type="carryover" month={month} defaultPerson={defaultPerson} />}
       >
         {carryovers.map((carryover, i) => (
           <EntryRow

@@ -34,8 +34,9 @@ describe('Firebase運用',()=>{
   } finally {context.sqlite.close();rmSync(directory,{recursive:true,force:true})}
  })
  it('0015は23表を必須にして復元時のFirebase整合性異常を拒否する',()=>{
-  const names=BACKUP_MIGRATIONS.map((row:{name:string})=>row.name)
-  const tables=BACKUP_MIGRATIONS.flatMap((row)=>row.tables)
+  const firebaseMigrations=BACKUP_MIGRATIONS.filter(row=>row.name<'0016')
+  const names=firebaseMigrations.map((row:{name:string})=>row.name)
+  const tables=firebaseMigrations.flatMap((row)=>row.tables)
   expect(resolveBackupSchema(tables,names).stage).toBe('0015')
   expect(()=>resolveBackupSchema(tables.filter((name:string)=>name!=='firebase_identities'),names)).toThrow()
   expect(()=>verifyFirebaseIdentityState(()=>[{invalid_floors:1,invalid_sessions:0}])).toThrow()

@@ -7,14 +7,15 @@ import { EditModal } from '@/features/edit-entry'
 import { useEntryEditor } from '@/features/edit-entry/use-entry-editor'
 import { updateIncome, deleteIncome } from '@/app/actions/income'
 import { formatCurrency } from '@/lib/helpers/format'
-import type { Income } from '@/types'
+import type { Income, Person } from '@/types'
 
 interface IncomeSectionProps {
   incomes: Income[]
   month: string
+  defaultPerson?: Person
 }
 
-export function IncomeSection({ incomes, month }: IncomeSectionProps) {
+export function IncomeSection({ incomes, month, defaultPerson }: IncomeSectionProps) {
   const editor = useEntryEditor(incomes)
   const total = incomes.reduce((sum, i) => sum + i.amount, 0)
 
@@ -26,7 +27,7 @@ export function IncomeSection({ incomes, month }: IncomeSectionProps) {
         meta={`${incomes.length}件`}
         isEmpty={incomes.length === 0}
         emptyLabel="収入がありません"
-        addSlot={<AddEntryModal type="income" month={month} />}
+        addSlot={<AddEntryModal type="income" month={month} defaultPerson={defaultPerson} />}
         totalSlot={
           <div className="flex items-baseline justify-between px-3.5 py-3 border-t border-border bg-[var(--surface-total)]">
             <span className="text-[11px] text-muted-foreground font-semibold tracking-[0.8px] uppercase">

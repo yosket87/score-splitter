@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { apiRequest } from './client'
 import { getDatabase, getRuntime, isWorkerApiMockEnabled, runD1Operation } from './backend'
 import * as store from '../../../cloudflare/worker/src/ai-diagnosis-store'
+import { reserveAiBudget, settleAiBudget } from '../../../cloudflare/worker/src/ai-budget'
 import { HttpError } from '../../../cloudflare/worker/src/http'
 import {
   AiDiagnosisWireError,
@@ -258,4 +259,29 @@ function runDiagnosisMutation<T>(operation: () => Promise<T>): Promise<T> {
       throw error
     }
   })
+}
+
+// 認証済みの世帯・診断リースに外部通信予約を結び付ける。
+export function createDiagnosisBudgetHooks(context: HouseholdContext, runToken: string) {
+  return {
+    reserve: async (request: import('../../../cloudflare/worker/src/ai-budget').AiBudgetRequest) => {
+      const startedAt = performance.now()
+      const id = await runD1Operation(() => reserveAiBudget(getDatabase(), getRuntime(), context, runToken, request))
+      console.info('[ai-budget]', {
+        requestId: id, householdId: context.householdId, operation: request.operation,
+        outcome: 'reserved', elapsedMs: Math.round(performance.now() - startedAt),
+        inputTokensLimit: request.inputTokens, outputTokensLimit: request.outputTokens,
+      })
+      return id
+    },
+    settle: async (id: string, usage: import('../../../cloudflare/worker/src/ai-budget').AiUsage | undefined) => {
+      await runD1Operation(() => settleAiBudget(getDatabase(), id, usage))
+      console.info('[ai-budget]', {
+        requestId: id, householdId: context.householdId,
+        outcome: usage ? 'usage_observed' : 'usage_unknown',
+        inputTokens: Number.isSafeInteger(usage?.input_tokens) ? usage?.input_tokens : null,
+        outputTokens: Number.isSafeInteger(usage?.output_tokens) ? usage?.output_tokens : null,
+      })
+    },
+  }
 }

@@ -50,6 +50,7 @@ export interface AiDiagnosisRepository {
 export interface AiDiagnosisServiceDependencies {
   repository: AiDiagnosisRepository
   provider: AiDiagnosisProvider
+  providerForRun?: (runToken: string) => AiDiagnosisProvider
   randomUUID: () => string
   logReleaseError: (error: unknown) => void
 }
@@ -62,7 +63,7 @@ export interface AiDiagnosisService {
 export function createAiDiagnosisService(
   dependencies: AiDiagnosisServiceDependencies
 ): AiDiagnosisService {
-  const { repository, provider } = dependencies
+  const { repository } = dependencies
 
   return {
     async load(month) {
@@ -83,6 +84,7 @@ export function createAiDiagnosisService(
       const runToken = dependencies.randomUUID()
       await repository.acquireLease(month, runToken)
       let leaseOwned = true
+      const provider = dependencies.providerForRun?.(runToken) ?? dependencies.provider
 
       try {
         const context = await repository.getContext(month)

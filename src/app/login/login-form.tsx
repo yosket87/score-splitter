@@ -2,6 +2,7 @@
 
 import { GoogleLoginLink, GoogleRecoveryHelp } from '@/features/google-auth/google-login-link'
 import { useActionState, useState } from 'react'
+import Link from 'next/link'
 import { ChevronDown } from 'lucide-react'
 import { login } from '@/app/actions/auth'
 import { BrandMark } from '@/components/brand/brand-mark'
@@ -70,6 +71,7 @@ export function LoginForm({ googleEnabled = false, googleMessage, firebaseConfig
           </div>
         </section>
         <div className="mt-6 text-center text-xs leading-relaxed text-sub-text">
+          <Link href="/beta" className="inline-block px-2 py-3 underline">限定βのご案内・お問い合わせ</Link>
           <details>
             <summary className="mx-auto w-fit cursor-pointer rounded-md px-2 py-3 text-accent focus-visible:outline-2 focus-visible:outline-ring">ログインでお困りの方へ</summary>
             <div className="mt-2 space-y-3 text-left">

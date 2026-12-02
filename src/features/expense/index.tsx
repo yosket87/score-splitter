@@ -7,14 +7,15 @@ import { EditModal } from '@/features/edit-entry'
 import { useEntryEditor } from '@/features/edit-entry/use-entry-editor'
 import { updateExpense, deleteExpense, toggleExpenseCarryover } from '@/app/actions/expense'
 import { formatCurrency } from '@/lib/helpers/format'
-import type { Expense } from '@/types'
+import type { Expense, Person } from '@/types'
 
 interface ExpenseSectionProps {
   expenses: Expense[]
   month: string
+  defaultPerson?: Person
 }
 
-export function ExpenseSection({ expenses, month }: ExpenseSectionProps) {
+export function ExpenseSection({ expenses, month, defaultPerson }: ExpenseSectionProps) {
   const editor = useEntryEditor(expenses)
   const carryoverExpenses = expenses.filter((e) => e.isCarryover)
   const actualTotal = expenses.filter((e) => !e.isCarryover).reduce((sum, e) => sum + e.amount, 0)
@@ -27,7 +28,7 @@ export function ExpenseSection({ expenses, month }: ExpenseSectionProps) {
         meta={`${expenses.length}件${carryoverExpenses.length > 0 ? ` — 繰越 ${carryoverExpenses.length}件` : ''}`}
         isEmpty={expenses.length === 0}
         emptyLabel="支出がありません"
-        addSlot={<AddEntryModal type="expense" month={month} />}
+        addSlot={<AddEntryModal type="expense" month={month} defaultPerson={defaultPerson} />}
         totalSlot={
           <div className="flex items-baseline justify-between px-3.5 py-3 border-t border-border bg-[var(--surface-total)]">
             <span className="text-[11px] text-muted-foreground font-semibold tracking-[0.8px] uppercase">

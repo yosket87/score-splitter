@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { AiBudgetHooks } from '../../../cloudflare/worker/src/ai-budget'
 
 import {
   type AiCategory,
@@ -35,11 +36,15 @@ const MOCK_CATEGORY_RULES: ReadonlyArray<{ keywords: readonly string[]; category
   { keywords: ['日用品', 'ドラッグストア', '雑貨'], category: 'household' },
 ]
 
-export function createAiDiagnosisProvider(): AiDiagnosisProvider {
+export function createAiDiagnosisProvider(budget?: AiBudgetHooks): AiDiagnosisProvider {
   const provider = String(process.env.AI_PROVIDER ?? '')
   if (provider === 'mock') return new MockAiDiagnosisProvider()
 
   return createOpenAiDiagnosisProvider({
+    budget: budget ?? {
+      reserve: async () => { throw new Error('AI予算制御が設定されていません。') },
+      settle: async () => {},
+    },
     apiKey: requiredEnv('OPENAI_API_KEY'),
     classificationModel: optionalEnv('OPENAI_CLASSIFICATION_MODEL'),
     diagnosisModel: optionalEnv('OPENAI_DIAGNOSIS_MODEL'),

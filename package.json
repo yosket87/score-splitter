@@ -40,7 +40,10 @@
     "test:google-oidc:worker": "node scripts/test-google-oidc-worker.mjs",
     "test:firebase-token:worker": "node scripts/test-firebase-token-worker.mjs",
     "test:d1:firebase": "node scripts/test-firebase-auth-d1.mjs",
-    "auth:firebase:admin": "node scripts/firebase-auth-admin.mjs"
+    "auth:firebase:admin": "node scripts/firebase-auth-admin.mjs",
+    "test:d1:beta": "node scripts/test-household-beta-d1.mjs",
+    "household:admin": "node scripts/household-admin.mjs",
+    "ai:budget:admin": "node scripts/ai-budget-admin.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

@@ -2,6 +2,7 @@
 
 import {
   acquireDiagnosisLease,
+  createDiagnosisBudgetHooks,
   getDiagnosisContext,
   getSavedDiagnosis,
   releaseDiagnosisLease,
@@ -28,7 +29,7 @@ import {
   type AiDiagnosisService,
 } from '@/features/ai-diagnosis/service'
 import type { ActionResult } from '@/types'
-import { observeDiagnosisStep } from '@/features/ai-diagnosis/diagnostics'
+import { observeDiagnosisStep, type DiagnosisStage } from '@/features/ai-diagnosis/diagnostics'
 
 type GenerateAiDiagnosisResult = ActionResult<AiDiagnosisView> & {
   errorCode?: 'source_revision_conflict'
@@ -96,9 +97,11 @@ export async function generateAiDiagnosis(
 }
 
 function createRequestService(context: HouseholdContext): AiDiagnosisService {
+  const requestId = crypto.randomUUID()
   return createAiDiagnosisService({
-    repository: createRepository(context),
+    repository: createRepository(context, requestId),
     provider: createLazyProvider(),
+    providerForRun: (runToken) => createLazyProvider(context, runToken, requestId),
     randomUUID: () => crypto.randomUUID(),
     logReleaseError: () => {
       console.error('AI診断リース解放エラー')
@@ -106,26 +109,28 @@ function createRequestService(context: HouseholdContext): AiDiagnosisService {
   })
 }
 
-function createLazyProvider(): AiDiagnosisProvider {
+function createLazyProvider(context?: HouseholdContext, runToken?: string, requestId?: string): AiDiagnosisProvider {
   let provider: AiDiagnosisProvider | undefined
   const getProvider = (): AiDiagnosisProvider => {
-    provider ??= createAiDiagnosisProvider()
+    provider ??= createAiDiagnosisProvider(context && runToken ? createDiagnosisBudgetHooks(context, runToken) : undefined)
     return provider
   }
 
   return {
-    classifyLabels: (labels) => observeDiagnosisStep('classify', () => getProvider().classifyLabels(labels)),
-    generateNarrative: (input) => observeDiagnosisStep('narrative', () => getProvider().generateNarrative(input)),
+    classifyLabels: (labels) => observeDiagnosisStep('classify', () => getProvider().classifyLabels(labels), context && requestId ? { householdId: context.householdId, requestId } : undefined),
+    generateNarrative: (input) => observeDiagnosisStep('narrative', () => getProvider().generateNarrative(input), context && requestId ? { householdId: context.householdId, requestId } : undefined),
   }
 }
 
-function createRepository(context: HouseholdContext): AiDiagnosisRepository {
+function createRepository(context: HouseholdContext, requestId: string): AiDiagnosisRepository {
+  const observe = <T>(stage: DiagnosisStage, operation: () => Promise<T>) =>
+    observeDiagnosisStep(stage, operation, { householdId: context.householdId, requestId })
   return {
-    getContext: (month) => observeDiagnosisStep('context', () => getDiagnosisContext(context, month)),
-    getSavedDiagnosis: (month) => observeDiagnosisStep('saved_result', () => getSavedDiagnosis(context, month)),
-    acquireLease: (month, token) => observeDiagnosisStep('acquire_lease', () => acquireDiagnosisLease(context, month, token)),
-    saveCategories: (month, token, assignments) => observeDiagnosisStep('save_categories', () => saveExpenseCategories(context, month, token, assignments)),
-    saveDiagnosis: (month, input) => observeDiagnosisStep('save_result', () => saveDiagnosis(context, month, input)),
-    releaseLease: (month, token) => observeDiagnosisStep('release_lease', () => releaseDiagnosisLease(context, month, token)),
+    getContext: (month) => observe('context', () => getDiagnosisContext(context, month)),
+    getSavedDiagnosis: (month) => observe('saved_result', () => getSavedDiagnosis(context, month)),
+    acquireLease: (month, token) => observe('acquire_lease', () => acquireDiagnosisLease(context, month, token)),
+    saveCategories: (month, token, assignments) => observe('save_categories', () => saveExpenseCategories(context, month, token, assignments)),
+    saveDiagnosis: (month, input) => observe('save_result', () => saveDiagnosis(context, month, input)),
+    releaseLease: (month, token) => observe('release_lease', () => releaseDiagnosisLease(context, month, token)),
   }
 }

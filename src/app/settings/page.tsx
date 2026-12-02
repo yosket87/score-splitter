@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { cookies, headers } from 'next/headers'
 import { getGoogleAccount } from '@/lib/api/google-auth'
 import { GoogleAccountSettings } from '@/features/google-auth/google-account-settings'
@@ -9,7 +10,7 @@ import { getFirebaseAccount } from '@/lib/api/firebase-auth'
 import { FirebaseAccountSettings } from '@/features/firebase-auth/firebase-account-settings'
 
 export default async function SettingsPage() {
-  const { householdId, authMethod } = await requireAuth()
+  const { householdId, authMethod, person } = await requireAuth()
   const token = (await cookies()).get('household_session')?.value
   const account = authMethod === 'google' && token ? await getGoogleAccount(token) : null
   const firebaseAccount = authMethod === 'firebase' && token ? await getFirebaseAccount(token) : null
@@ -35,6 +36,10 @@ export default async function SettingsPage() {
           </div>
           {authMethod === 'google' && <GoogleAccountSettings email={account?.email ?? null} />}
           {firebaseAccount && firebaseConfig && firebaseHost && <FirebaseAccountSettings config={firebaseConfig.client} uid={firebaseAccount.uid} email={firebaseAccount.email} />}
+          <div className="mb-6 space-y-2 text-sm">
+            <p>入力時の既定の家計担当：{person === 'wife' ? '妻' : person === 'husband' ? '夫' : '未設定'}</p>
+            <Link href="/beta" className="underline">限定βの利用条件・AIへの送信情報・お問い合わせ</Link>
+          </div>
           <h2 className="mb-4 text-lg font-bold">パスキー管理</h2>
           <PasskeySettings householdId={householdId} />
         </section>

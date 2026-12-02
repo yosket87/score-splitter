@@ -6,3 +6,10 @@ APP_PASSWORD_HASH_BASE64=<bcryptハッシュのBase64>
 WEBAUTHN_RP_ID=localhost
 WEBAUTHN_RP_ORIGIN=http://localhost:8787
 WEBAUTHN_RP_NAME=ヤマワケ
+
+# 限定β: 運営条件の確定後に設定する。未設定では新規作成を受け付けない。
+BETA_ENROLLMENT_ENABLED=false
+# BETA_CONTACT_EMAIL=<実際の問い合わせ先>
+# BETA_TERMS_VERSION=<確認済みの利用条件版>
+# BETA_DATA_RETENTION_DAYS=<運営が対応する保持日数>
+# AIはD1の予算・モデル単価設定後、監査付きCLIで有効化する。

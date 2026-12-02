@@ -21,7 +21,7 @@ interface MonthPageProps {
 
 export default async function MonthPage({ params }: MonthPageProps) {
   const { year, month: monthParam } = await params
-  const { householdId } = await requireAuth()
+  const { householdId, person } = await requireAuth()
 
   if (!isValidYear(year) || !isValidMonthParam(monthParam)) {
     redirect('/')
@@ -72,12 +72,12 @@ export default async function MonthPage({ params }: MonthPageProps) {
           />
         </aside>
         <div className="min-w-0 space-y-4">
-          <IncomeSection incomes={incomes} month={month} />
-          <ExpenseSection expenses={expenses} month={month} />
-          <CarryoverSection carryovers={carryovers} month={month} />
+          <IncomeSection incomes={incomes} month={month} defaultPerson={person ?? undefined} />
+          <ExpenseSection expenses={expenses} month={month} defaultPerson={person ?? undefined} />
+          <CarryoverSection carryovers={carryovers} month={month} defaultPerson={person ?? undefined} />
         </div>
       </main>
-      <AddEntryFab month={month} />
+      <AddEntryFab month={month} defaultPerson={person ?? undefined} />
     </div>
   )
 }

@@ -13,7 +13,7 @@ export function verifyMockFirebaseToken(token: string): VerifiedFirebaseIdentity
   if (!match) throw new Error('モック認証が不正です')
   const now = Math.floor(Date.now() / 1000)
   const scenario = getTable('firebase_mock_config')[0]?.scenario
-  return { projectId: 'yamawake-mock', uid: scenario === 'pending-a' ? scenario : match[2], provider: match[1] as VerifiedFirebaseIdentity['provider'],
+  return { projectId: 'yamawake-mock', uid: scenario === 'pending-a' || scenario === 'enrollment-a' ? String(scenario) : match[2], provider: match[1] as VerifiedFirebaseIdentity['provider'],
     email: 'firebase.local-layout-test@example.com', authTime: now, issuedAt: now, expiresAt: now + 3600 }
 }
 export function getMockFirebaseAccount(token: string) {
@@ -28,6 +28,7 @@ export async function completeMockFirebaseLogin(identity: VerifiedFirebaseIdenti
   const now = Math.floor(Date.now() / 1000)
   const current = options.currentToken ? getMockFirebaseAccount(options.currentToken) : null
   if (!canExchangeFirebaseSession(identity, current, options.mode, now)) throw new Error('ログインし直してください')
+  if (identity.uid === 'enrollment-a') return (await import('./household-enrollment')).createMockEnrollment()
   if (identity.uid === 'pending-a') {
     const requestId = crypto.randomUUID(), browserSecret = randomSecret(), code = randomSecret()
     const expiresAt = new Date(Date.now() + 600_000).toISOString()

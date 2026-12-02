@@ -75,11 +75,12 @@ export async function getSession(): Promise<SessionInfo | null> {
 
   if (data.authMethod === 'google' || data.authMethod === 'firebase') {
     if (!data.userId?.trim() || !data.membershipId?.trim() || !Number.isSafeInteger(data.sessionEpoch) || data.sessionEpoch < 0) return null
-    return { householdId: data.householdId, person: data.person, authMethod: data.authMethod,
+    return { householdId: data.householdId, ...(data.accessEpoch === undefined ? {} : {accessEpoch:data.accessEpoch}), person: data.person, authMethod: data.authMethod,
       userId: data.userId, membershipId: data.membershipId, sessionEpoch: data.sessionEpoch }
   }
   return {
     householdId: data.householdId,
+    ...(data.accessEpoch === undefined ? {} : {accessEpoch:data.accessEpoch}),
     person: data.person as Person | null,
     authMethod: data.authMethod,
   }

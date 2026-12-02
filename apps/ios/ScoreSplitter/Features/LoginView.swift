@@ -91,7 +91,7 @@ struct LoginView: View {
                     .accessibilityIdentifier("loginMessage")
             }
             if model.requiresWebLink, let webURL = model.webURL {
-                Link("Webで初回連携する", destination: webURL).webFont(.small)
+                Link("Webで初回設定する", destination: webURL).webFont(.small)
             }
         }.padding(.vertical, Space.sm)
             .surface(radius: Radius.hero, glass: true, padding: Space.xxl)
@@ -109,9 +109,9 @@ struct LoginView: View {
                 .accessibilityValue(helpOpen ? "展開中" : "折りたたみ")
             if helpOpen {
                 VStack(alignment: .leading, spacing: Space.md) {
-                    Text("初めて利用する場合は、Web版で同じアカウントの連携と世帯への参加を完了してください。")
+                    Text("初めて利用する場合は、Web版で初回設定を完了してください。限定βで招待された方はGoogleアカウントで空の家計を作成し、その後このアプリへ同じアカウントでログインできます。")
                     if let webURL = model.webURL {
-                        Link("Webで初回連携する", destination: webURL).accessibilityIdentifier("loginWebLink")
+                        Link("Webで初回設定する", destination: webURL).accessibilityIdentifier("loginWebLink")
                     }
                 }.webFont(.caption).foregroundStyle(Palette.subText)
             }

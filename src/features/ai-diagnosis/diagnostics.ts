@@ -2,7 +2,7 @@ import { APIConnectionError, APIConnectionTimeoutError, APIError } from 'openai/
 import { z } from 'zod'
 import { ApiError } from '@/lib/api/client'
 
-type DiagnosisStage = 'load' | 'generate' | 'context' | 'saved_result' | 'acquire_lease'
+export type DiagnosisStage = 'load' | 'generate' | 'context' | 'saved_result' | 'acquire_lease'
   | 'release_lease' | 'classify' | 'narrative' | 'save_categories' | 'save_result'
 
 const STRUCTURED_OUTPUT_REASONS = [
@@ -29,18 +29,19 @@ const SAFE_API_CODES = new Set([
 export async function observeDiagnosisStep<T>(
   stage: DiagnosisStage,
   operation: () => Promise<T>,
+  context?: { requestId: string; householdId: string },
 ): Promise<T> {
   const startedAt = performance.now()
   try {
     const result = await operation()
     console.info('[ai-diagnosis]', {
-      stage, outcome: 'success', elapsedMs: Math.round(performance.now() - startedAt),
+      ...context, stage, outcome: 'success', elapsedMs: Math.round(performance.now() - startedAt),
     })
     return result
   } catch (error) {
     // エラー本文・stack・入力・返答は記録せず、固定の分類だけを残す。
     console.error('[ai-diagnosis]', {
-      stage, outcome: 'error', elapsedMs: Math.round(performance.now() - startedAt),
+      ...context, stage, outcome: 'error', elapsedMs: Math.round(performance.now() - startedAt),
       ...classifyError(error),
     })
     throw error

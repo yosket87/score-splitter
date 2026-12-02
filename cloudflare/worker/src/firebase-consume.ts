@@ -14,6 +14,8 @@ export async function consumeFirebaseApproval(db:D1DatabaseLike,runtime:Runtime,
  await db.prepare('SELECT id,household_id,default_person FROM household_memberships WHERE user_id=? AND revoked_at IS NULL')
  .bind(userId).first<{id:string;household_id:string;default_person:'husband'|'wife'}>()
  if(!membership)throw new FirebaseAuthError()
+ const household=await db.prepare('SELECT status,access_epoch FROM households WHERE id=?').bind(membership.household_id).first<{status:string;access_epoch:number}>()
+ if(!household||household.status!=='active')throw new FirebaseAuthError()
  const session=newFirebaseSession(now,userId,membership.id,membership.household_id,membership.default_person,isEnrollment?0:approval.expected_session_epoch)
  const claim=db.prepare(`UPDATE firebase_migration_requests SET status='consuming',consumption_id=?
  WHERE id=? AND project_id=? AND uid=? AND status='approved' AND julianday(expires_at)>julianday(?)
@@ -43,7 +45,7 @@ export async function consumeFirebaseApproval(db:D1DatabaseLike,runtime:Runtime,
  operations.push(db.prepare(`INSERT INTO firebase_identities(id,user_id,project_id,uid,email,created_at)
  VALUES((SELECT ? FROM firebase_migration_requests WHERE id=? AND status='consumed' AND consumption_id=? AND changes()=1),?,?,?,?,?)`)
  .bind(runtime.randomUUID(),approval.id,consumptionId,userId,identity.projectId,identity.uid,identity.email,now))
- if(!isRecovery) operations.push(insertFirebaseSession(db,now,identity,session,true))
+ if(!isRecovery) operations.push(insertFirebaseSession(db,now,identity,session,true,null,household.access_epoch))
  await firebaseAtomic(db,operations)
  return isRecovery?{kind:'recovered' as const,userId}:{kind:'authenticated' as const,session}
 }

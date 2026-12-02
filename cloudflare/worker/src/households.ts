@@ -1,7 +1,7 @@
 import type { D1DatabaseLike } from './d1'
 import { HttpError } from './http'
 
-export type HouseholdContext = Readonly<{ householdId: string }>
+export type HouseholdContext = Readonly<{ householdId: string; accessEpoch?: number }>
 
 export function assertHouseholdContext(value: unknown): asserts value is HouseholdContext {
   if (typeof value !== 'object' || value === null || !('householdId' in value) ||

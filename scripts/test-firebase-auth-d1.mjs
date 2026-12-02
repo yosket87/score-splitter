@@ -96,13 +96,26 @@ try {
     UPDATE users SET session_epoch=1,oauth_attempt_floor=100 WHERE id='user-b';
     DELETE FROM oauth_login_attempts WHERE id='cleaned';`)
   stage('0015_extend_mobile_sessions.sql')
+  stage('0016_add_household_beta.sql')
+  stage('0017_add_ai_budget.sql')
   apply()
+  execute(`INSERT INTO household_enrollment_permits(id,project_id,uid,user_id,household_id,approved_by,confirmation_ref,created_at,expires_at)
+    VALUES('beta-fixture-permit','fixture-project','fixture-uid','reserved-user','reserved-household','fixture-operator','fixture-proof','2026-09-06','2099-01-01');
+    INSERT INTO household_enrollment_tickets(id,permit_id,secret_hash,auth_time,issued_at,created_at,expires_at)
+    VALUES('beta-fixture-ticket','beta-fixture-permit',printf('%064d',88),1,1,'2026-09-06','2099-01-01');
+    INSERT INTO household_beta_consents(household_id,user_id,terms_version,accepted_at)
+    VALUES('3975b870-bbfa-49fd-ae3d-d273c9f6e107','user-a','fixture-v1','2026-09-06');
+    INSERT INTO ai_budget_operations(id,command,actor,reason,payload,created_at)
+    VALUES('fixture-price','price','fixture-operator','backup-fixture','{"model":"fixture-model","inputNanoUsdPerToken":100,"outputNanoUsdPerToken":500}','2026-09-06');
+    INSERT INTO ai_household_limits(household_id,daily_limit) VALUES('3975b870-bbfa-49fd-ae3d-d273c9f6e107',10);
+    INSERT INTO ai_budget_reservations(id,household_id,run_token,usage_date,operation,model,input_tokens_limit,output_tokens_limit,input_nano_usd_per_token,output_nano_usd_per_token,reserved_nano_usd,created_at)
+    VALUES('fixture-reservation','3975b870-bbfa-49fd-ae3d-d273c9f6e107','fixture-run','2026-09-06','classify','fixture-model',100,100,100,500,60000,'2026-09-06');`)
   const exported = snapshot()
   const exportPath = join(temp, 'identity.sql')
   run(['export', 'identity-test', '--output', exportPath])
   const evidence = readBackupSchema(sql => execute(sql)[0])
-  assert.equal(evidence.stage, '0015')
-  assert.equal(evidence.tables.length, 23)
+  assert.equal(evidence.stage, '0017')
+  assert.equal(evidence.tables.length, 32)
 
   const expected = createExpectedBackupSchema(evidence.migrations, join(temp, 'expected.sqlite'), sqliteCommand)
   assert.deepEqual(expected, evidence, '空DBから期待DDLを生成できる')
@@ -116,7 +129,7 @@ try {
   const nextAttempt = `INSERT INTO oauth_login_attempts(id,browser_binding_hash,state_hash,nonce,code_verifier,created_at,expires_at)
     VALUES('after-restore',printf('%064d',1),printf('%064d',101),'n','v','2026-09-06','2099-01-01') RETURNING sequence;`
   assert.equal(sqliteQuery(restoredPath, nextAttempt)[0].sequence, 101)
-  progress('23表の実export→SQLite復元・全保存値/DDL/FK・採番を確認')
+  progress('32表の実export→SQLite復元・全保存値/DDL/FK・採番を確認')
 
   state = join(temp, 'restored-state')
   run(['execute', 'identity-test', '--file', exportPath])

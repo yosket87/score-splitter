@@ -6,6 +6,8 @@ on:
       - 'src/**'
       - 'cloudflare/worker/**'
       - 'scripts/*firebase*'
+      - 'scripts/*household*'
+      - 'scripts/ai-budget-admin.mjs'
       - 'scripts/fixtures/firebase-token-worker.ts'
       - 'scripts/backup-*.mjs'
       - 'tests/**'
@@ -57,3 +59,32 @@ jobs:
       - run: npx playwright test tests/e2e/firebase-auth.spec.ts --project=chromium
         env:
           FIREBASE_AUTH_MOCK: 'true'
+  beta-d1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '>=22.23.4 <23'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:d1:beta
+  beta-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '>=22.23.4 <23'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/e2e/household-enrollment.spec.ts --project=chromium
+        env:
+          FIREBASE_AUTH_MOCK: 'true'
+          BETA_ENROLLMENT_ENABLED: 'true'
+          BETA_CONTACT_EMAIL: beta@example.com
+          BETA_TERMS_VERSION: beta-test-v1
+          BETA_DATA_RETENTION_DAYS: '30'

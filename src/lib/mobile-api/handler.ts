@@ -33,6 +33,7 @@ async function exchange(request: Request) {
   const linked = await db.prepare('SELECT id FROM firebase_identities WHERE project_id=? AND uid=?').bind(identity.projectId, identity.uid).first()
   if (!linked) throw linkRequired()
   const result = await completeFirebaseLogin(db, getRuntime(), identity, { mode: input.mode, currentToken, rotate: true, client: 'mobile' })
+  if (result.kind === 'household_suspended') throw new MobileApiError(403, 'household_suspended', 'この世帯は利用を停止しています。運営へお問い合わせください')
   if (result.kind !== 'authenticated') throw linkRequired()
   return result.session
 }

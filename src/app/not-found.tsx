@@ -1,7 +1,10 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Home } from 'lucide-react'
 import { BrandLogo } from '@/components/brand/brand-logo'
 import { Button } from '@/components/ui/button'
+
+export const metadata: Metadata = { title: 'ページが見つかりません' }
 
 export default function NotFound() {
   return (

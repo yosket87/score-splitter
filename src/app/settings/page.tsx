@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { isLegacyAuthEnabled } from '@/lib/api/households'
 import { cookies, headers } from 'next/headers'
 import { getGoogleAccount } from '@/lib/api/google-auth'
@@ -8,6 +9,8 @@ import { requireAuth } from '@/lib/webauthn/session'
 import { firebaseAuthConfig } from '@/lib/auth/firebase-config'
 import { getFirebaseAccount } from '@/lib/api/firebase-auth'
 import { FirebaseAccountSettings } from '@/features/firebase-auth/firebase-account-settings'
+
+export const metadata: Metadata = { title: 'アカウント設定' }
 
 export default async function SettingsPage() {
   const { householdId, authMethod } = await requireAuth()

@@ -21,6 +21,8 @@ export default function Error({ error, reset }: ErrorProps) {
       tabIndex={-1}
       className="app-shell flex min-h-screen items-center justify-center px-4 py-10"
     >
+      {/* クライアントコンポーネントは metadata を export できないため React 19 の <title> 巻き上げを使う（template は適用されない） */}
+      <title>エラーが発生しました | ヤマワケ</title>
       <section className="app-solid-panel w-full max-w-md rounded-[24px] p-6 text-center sm:p-8">
         <BrandLogo className="justify-center" />
         <div className="mx-auto mt-6 flex size-12 items-center justify-center rounded-xl bg-destructive/10">

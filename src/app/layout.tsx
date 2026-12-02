@@ -9,7 +9,10 @@ import { FirebaseClientProvider } from '@/features/firebase-auth/firebase-client
 import { headers } from 'next/headers'
 
 export const metadata: Metadata = {
-  title: 'ヤマワケ',
+  title: {
+    default: 'ヤマワケ',
+    template: '%s | ヤマワケ',
+  },
   applicationName: 'ヤマワケ',
   description: '夫婦間で家計を公平に管理・精算するためのウェブアプリケーション',
 }

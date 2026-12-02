@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { cookies, headers } from 'next/headers'
 import { getGoogleMigrationDisplay } from '@/lib/api/google-auth'
@@ -10,6 +11,7 @@ import { firebaseAuthConfig } from '@/lib/auth/firebase-config'
 import { getFirebaseMigrationDisplay } from '@/lib/api/firebase-auth'
 import { FirebaseLogin } from '@/features/firebase-auth/firebase-login'
 export const dynamic = 'force-dynamic'
+export const metadata: Metadata = { title: 'アカウント移行の確認' }
 export default async function MigrationPage() {
   const firebase = firebaseAuthConfig()
   if (firebase && (await headers()).get('host') !== new URL(firebase.origin).host) {

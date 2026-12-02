@@ -20,6 +20,11 @@ on:
 permissions:
   contents: read
 
+# 同じPRへの連続pushでは古い実行を止める。mainへのpushとcronは途中で止めない
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   firebase-token-worker:
     runs-on: ubuntu-latest

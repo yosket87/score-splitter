@@ -59,12 +59,18 @@ on:
       - 'scripts/miniflare-fixture.mjs'
       - 'package*.json'
       - '.github/workflows/payment-d1.yml'
+  # 依存の変化を検知する定期実行は週1回（日曜18時台UTC＝月曜早朝JST）
   schedule:
-    - cron: '20 18 * * *'
+    - cron: '20 18 * * 0'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# 同じPRへの連続pushでは古い実行を止める。mainへのpushとcronは途中で止めない
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   payment-d1:

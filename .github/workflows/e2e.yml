@@ -5,12 +5,18 @@ on:
     branches: [main]
   pull_request:
 
+# 同じPRへの連続pushでは古い実行を止める。mainへのpushとcronは途中で止めない
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   e2e:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        # PRではchromiumだけを実行し、mainへのpushで3ブラウザすべてを検証する
+        browser: ${{ fromJSON(github.event_name == 'pull_request' && '["chromium"]' || '["chromium", "firefox", "webkit"]') }}
     # Playwright 1.58 は ubuntu26.04 のブラウザ配布に未対応のため、ランナーを固定する
     runs-on: ubuntu-24.04
     timeout-minutes: 15

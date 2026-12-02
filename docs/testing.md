@@ -153,7 +153,7 @@ Playwrightによるブラウザテスト。
 全3ブラウザの実行前に `npx playwright install chromium firefox webkit` を実行する。
 `npm run test:e2e` は3プロジェクトを実行し、1種類に絞る場合は
 `npm run test:e2e -- --project=webkit` のように指定する。
-CIではブラウザごとのmatrix Jobで、各ブラウザをインストールして同じE2Eスイートを実行し、レポートを別々に保存する。
+CIではブラウザごとのmatrix Jobで、各ブラウザをインストールして同じE2Eスイートを実行し、レポートを別々に保存する。PRではchromiumのみ、mainへのpushでは3ブラウザすべてを実行する。
 各Job内は共有モックDBへのリセットが競合しないよう、従来どおり1 workerで直列実行する。
 
 `passkey-auth.spec.ts` の仮想認証器テストのみ、ChromiumのCDP WebAuthn APIに依存するためFirefox/WebKitで理由付きskipとなる。
@@ -199,7 +199,7 @@ Firebase専用JobはChromiumを使用し、通常のE2E Jobが3ブラウザを�
 - `npm run test:run -- tests/unit/payment-status.test.ts tests/unit/cloudflare/payment-store.test.ts tests/unit/cloudflare/payment-status-domain.test.ts tests/integration/actions/payment-status.test.ts tests/components/features/payment-status.test.tsx`: 計算・履歴・認証・操作UI。
 - `npm run test:d1:payment`: 全migrationを一時Miniflare D1に適用し、実共有関数の再送・競合・履歴不変・途中rollback・編集継続を検証。外部DBへ接続せず通常Unitから分離。
 - `npx playwright test tests/e2e/payment-status.spec.ts`: 振込→編集→差額登録→取消／訂正。375px/1280px、ライト/ダークの状態別スクリーンショット。
-- `.github/workflows/payment-d1.yml`: 関連ファイル変更時とnightlyに専用D1 Jobを実行。
+- `.github/workflows/payment-d1.yml`: 関連ファイル変更時と週1回の定期実行で専用D1 Jobを実行。
 
 
 ## 世帯の段階移行
@@ -212,7 +212,7 @@ Firebase専用JobはChromiumを使用し、通常のE2E Jobが3ブラウザを�
 - `npm run test:d1:payment-household`: 同月2世帯での同operation IDの並列再送、snapshot、越境取消拒否とbatch rollback。
 - `tests/integration/api/payment-household-http.test.ts`: 実SQLを使うHTTP WorkerとMSWで、振込のセッション検証・任意所属指定の無効性・越境拒否を共通に検証。
 - 最終0012の保持・rollback・再適用、exportを別の隔離D1へ復元する検証を維持する。現在のAPIは0013を必要とするため、歴史DBの専用cloneだけを正規migrationで更新して共有関数の世帯境界を検証し、元DBのschema・全保存値が変わらないことを確認する。クライアントはA→B同月、遅延応答、旧pendingと同operation IDの所有者違いを検証済み。
-- CIはlint/typecheck/coverage/buildを独立Job、実D1の各スクリプトを別matrixへ分離。段階PRでもtest/E2Eを起動し、関連変更とnightlyでD1を検証する。Worker共有関数をcoverageへ含め、80%閾値を維持する。[段階別の実行結果](household-verification.md)を参照する。
+- CIはlint/typecheck/coverage/buildを独立Job、実D1の各スクリプトを別matrixへ分離。段階PRでもtest/E2Eを起動し、関連変更と週1回の定期実行でD1を検証する。同じPRへ連続pushした場合は古い実行を自動で取り消す。Worker共有関数をcoverageへ含め、80%閾値を維持する。[段階別の実行結果](household-verification.md)を参照する。
 
 
 ## Google認証
